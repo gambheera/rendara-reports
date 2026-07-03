@@ -44,6 +44,7 @@ have the context behind the code.
 | [0020](0020-accessible-report-output-semantics.md)    | Accessible report output via ARIA roles on the positioned DOM (table/row/columnheader/cell + page groups), not native `<table>` | Accepted | E10-S1 |
 | [0021](0021-i18n-and-rtl.md)                          | i18n: locale-derived `textDirection`, additive RTL in the renderer view-model (mirrored table columns), runtime signal-native designer i18n | Accepted | E10-S2 |
 | [0022](0022-performance-virtualization-benchmark-budgets.md) | Performance: opt-in page virtualization, a `PERF_BENCH` render-time budget, a gzipped-FESM bundle budget, and a lazy-loaded PDF exporter | Accepted | E10-S3 |
+| [0023](0023-security-posture-and-csp.md)              | Security: output escaping + image-URL allow-listing (proven by XSS fixtures), an enforced no-`eval` source-scan gate, CSP guidance, and a `--prod` audit gate with a documented Angular-advisory triage | Accepted | E10-S4 |
 
 > **Numbering note:** ADRs 0001–0004 were written first, during E0-S5…S8, each
 > recording one Epic 0 tooling decision. The foundational stack/architecture ADR

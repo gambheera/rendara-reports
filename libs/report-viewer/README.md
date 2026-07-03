@@ -365,3 +365,39 @@ data-table columns mirror across the table width. LTR reports are unchanged.
 
 Leave `config.locale` unset to inherit the template's `metadata.locale`; a
 Latin/LTR locale keeps the report left-to-right.
+
+## Security & Content-Security-Policy (E10-S4)
+
+The viewer treats every string in your **data** and **template** as untrusted and
+neutralises it:
+
+- **No code execution.** Template expressions run only through the sandboxed
+  JSONata engine — there is no `eval` / `new Function` anywhere (enforced by a
+  source-scan test). So the viewer runs under a strict `script-src` **without
+  `'unsafe-eval'`**.
+- **Output is escaped.** All text is emitted via Angular interpolation (and an
+  escaping serializer for PDF/snapshot output); there is no `[innerHTML]`. A
+  `<script>` / `<img onerror>` in the data or template renders as inert **text**.
+- **Image URLs are allow-listed.** Static and data-bound image sources pass
+  through `sanitizeImageUrl`: `http(s)`, `data:image`, and relative URLs are
+  allowed; `javascript:` / `vbscript:` / `file:` / `data:text/html` are dropped.
+- **Styles are isolated** (emulated encapsulation, with the Shadow-DOM opt-in
+  above).
+
+**CSP for your host app.** The viewer positions each element with an inline
+`style` attribute and Angular injects component `<style>` elements, so allow
+`style-src` (either `'unsafe-inline'` or an Angular `ngCspNonce`); list your image
+origins under `img-src`. A good starting policy:
+
+```
+Content-Security-Policy:
+  default-src 'self';
+  script-src 'self';
+  style-src 'self' 'unsafe-inline';
+  img-src 'self' https: data:;
+  object-src 'none'
+```
+
+See the repo's [`SECURITY.md`](../../SECURITY.md) for the full threat model, CSP
+rationale, dependency-audit policy, and how to report a vulnerability, and
+[ADR 0023](../../docs/adr/0023-security-posture-and-csp.md) for the decisions.
