@@ -1,0 +1,61 @@
+# Security gate (E10-S4).
+#
+# Runs a dependency-audit over the **production** dependency graph — what a host
+# app actually installs when it depends on `@rendara/report-viewer` /
+# `@rendara/report-schema` — and fails the build on any production advisory that
+# is not triaged. Dev/build tooling advisories (bundlers, dev servers, test
+# runners) never ship to consumers, so they are out of scope here and handled by
+# routine dependency maintenance; scoping to `--prod` keeps the gate about the
+# surface the story is about ("as a host-app developer, I trust the viewer with
+# my data").
+#
+# The known Angular-framework advisories (host-controlled PEER dependencies) are
+# triaged in `pnpm-workspace.yaml` -> `auditConfig.ignoreGhsas`, with the
+# rationale recorded in SECURITY.md + ADR 0023. The gate therefore stays green on
+# those and turns red on any NEW production advisory in first-party or newly-added
+# runtime dependencies.
+#
+# The XSS-neutralisation and no-`eval` guarantees are enforced by unit tests
+# (security-xss.spec.ts / security-no-eval.spec.ts) that run in the normal test
+# suite; this workflow is the dependency half of the security story.
+#
+# Like release.yml / perf.yml / a11y.yml / storybook.yml this is a thin,
+# self-contained slice; the broader unified `nx affected` pipeline remains
+# E0-S3's scope.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-audit:
+    name: Dependency audit (production graph)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fails on any non-triaged production advisory; the triaged Angular-framework
+      # GHSAs (auditConfig.ignoreGhsas in pnpm-workspace.yaml) are excluded and
+      # reported as "ignored", so a green run still surfaces what is triaged.
+      - name: Audit production dependencies
+        run: pnpm audit --prod

@@ -13,6 +13,25 @@ packages:
   - 'libs/report-renderer'
   - 'libs/report-viewer'
 
+# auditConfig triages the dependency advisories the `pnpm audit --prod` security
+# gate (E10-S4, .github/workflows/security.yml) is allowed to ignore. The only
+# production-graph advisories are Angular framework packages reached via
+# @angular/cdk. Angular is a host-controlled PEER dependency of
+# @rendara/report-viewer (>=20), so consumers patch it on their own schedule;
+# remediation is a workspace/host Angular patch bump (>=21.2.17), tracked as
+# maintenance. See SECURITY.md + ADR 0023. The gate stays green on these and
+# fails on any NEW production advisory.
+auditConfig:
+  ignoreGhsas:
+    - 'GHSA-39pv-4j6c-2g6v' # @angular/common HttpTransferCache weak cache key
+    - 'GHSA-48r7-hpm6-gfxm' # @angular/common formatDate DoS
+    - 'GHSA-q6f4-qqrg-jv6x' # @angular/common HttpTransferCache credentialed caching
+    - 'GHSA-p3vc-36g9-x9gr' # @angular/common digitsInfo number-format DoS
+    - 'GHSA-rgjc-h3x7-9mwg' # @angular/core hydration DOM clobbering / cache poisoning
+    - 'GHSA-f3m7-gqxr-g87x' # @angular/core + compiler namespace sanitization bypass (XSS)
+    - 'GHSA-58w9-8g37-x9v5' # @angular/compiler two-way binding sanitization bypass (XSS)
+    - 'GHSA-692r-grfm-v8x7' # @angular/core template/component namespace bypass (XSS)
+
 # allowBuilds lists dependencies permitted to run install/postinstall scripts
 # under pnpm's secure-by-default policy.
 allowBuilds:
