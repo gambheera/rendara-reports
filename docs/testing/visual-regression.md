@@ -35,10 +35,20 @@ pnpm visual          # check current output against committed baselines
 pnpm visual:update   # regenerate baselines (nx run visual-e2e:visual:update)
 ```
 
+Since **E10-S5** the `visual` target runs a **cross-browser matrix** — the three
+rendering engines Blink (`chromium`, i.e. Chrome + Edge), Gecko (`firefox`) and
+WebKit (`webkit`, Safari), each snapshotting every golden on screen **and** under
+the print stylesheet. Each engine gets its own baseline; run one engine with
+`nx run visual-e2e:visual:<chromium|firefox|webkit>`. See
+[cross-browser.md](cross-browser.md) for the engine mapping and the documented
+known differences.
+
 ## Baseline storage strategy
 
 - Baselines live next to the spec under
-  `apps/visual-e2e/e2e/__screenshots__/<spec>/<name>-<project>-<platform>.png`.
+  `apps/visual-e2e/e2e/__screenshots__/<spec>/<name>-<project>-<platform>.png`,
+  where `<project>` is the engine (`chromium` / `firefox` / `webkit`) — one
+  baseline per engine (E10-S5).
 - **Only `*-linux.png` is committed** (canonical). `*-win32.png` / `*-darwin.png`
   are **git-ignored** — they are throwaway baselines for local iteration and must
   never be committed (they would not match CI).
@@ -64,6 +74,13 @@ then passes, and any change to the fixture produces a failing diff with
 `*-actual.png` / `*-diff.png` under the git-ignored `dist/.playwright/…` output.
 (Verified during E0-S5: a one-colour fixture change failed the check and emitted
 a reviewable diff image.)
+
+Since **E10-S5**, the `Cross-browser` workflow
+([`.github/workflows/cross-browser.yml`](../../.github/workflows/cross-browser.yml))
+performs step 2 for the whole engine matrix on Linux: it seeds
+(`visual:update`), self-checks (`visual`), and uploads the generated `-linux.png`
+set + report as the `cross-browser-visual` artifact for a maintainer to commit.
+The comprehensive regression gate over those committed baselines is **E10-S6**.
 
 **E4-S8** defines the **complete render baseline set** (the screen + print matrix
 above) but, on a Windows dev machine, still cannot produce the canonical

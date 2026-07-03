@@ -5,6 +5,7 @@
   "sourceRoot": "apps/visual-e2e/e2e",
   "tags": ["type:e2e"],
   "// visual": "Visual regression is a distinct `visual` target (not `e2e`), so the functional e2e gate stays independent of pixel baselines. Config is named playwright.visual.config.mts so the @nx/playwright plugin does not infer an `e2e` target here.",
+  "// matrix": "E10-S5: the default `visual` run covers the full engine matrix (chromium/firefox/webkit) for screen + print; the `chromium`/`firefox`/`webkit` configurations narrow a run to one engine for local iteration. See docs/testing/cross-browser.md.",
   "targets": {
     "visual": {
       "executor": "nx:run-commands",
@@ -18,6 +19,15 @@
       "configurations": {
         "update": {
           "command": "playwright test --config=playwright.visual.config.mts --update-snapshots"
+        },
+        "chromium": {
+          "command": "playwright test --config=playwright.visual.config.mts --project=chromium"
+        },
+        "firefox": {
+          "command": "playwright test --config=playwright.visual.config.mts --project=firefox"
+        },
+        "webkit": {
+          "command": "playwright test --config=playwright.visual.config.mts --project=webkit"
         }
       }
     }
