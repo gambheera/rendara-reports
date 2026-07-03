@@ -76,6 +76,7 @@ pnpm lint            # nx run-many -t lint  (incl. module-boundary rules)
 pnpm test            # Vitest unit + component tests, with coverage bars
 pnpm e2e             # Playwright e2e        (first run: npx playwright install chromium)
 pnpm visual          # visual-regression     (update only with explanation: pnpm visual:update)
+pnpm perf:bench      # 10k-row render-time budget (see docs/testing/performance.md)
 pnpm format:check    # Prettier              (pnpm format to fix)
 ```
 

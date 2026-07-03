@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { type RendaraTemplate, type RendaraValidationError } from '@rendara/report-schema';
-import { ReportDocument, type ViewportSize } from '@rendara/report-renderer';
+import { ReportDocument, type ViewportSize, type VirtualViewport } from '@rendara/report-renderer';
 import { textDirection, type TextDirection, type Watermark } from '@rendara/report-engine';
 
 import { runPipeline, type PipelineResult } from './report-pipeline';
@@ -46,13 +46,13 @@ import {
   type ViewerToolbarConfig,
   type ViewerZoom,
 } from './viewer-api';
-import { defaultPdfExporter } from './default-pdf-exporter';
 import { downloadBlob } from './file-download';
 import { ensureExtension, slugifyFilename } from './filename';
 import { serializeTemplateSource, sourceFilename } from './viewer-source';
 import { buildSearchHits, cycleHitIndex, formatMatchCount, type SearchHit } from './viewer-search';
 import { ExportDialog, type ExportDialogResult } from './export-dialog';
 import { WatermarkDialog, type WatermarkDialogResult } from './watermark-dialog';
+import { measureVirtualViewport, virtualViewportsEqual } from './viewer-virtualization';
 
 /** The successful arm of {@link PipelineResult}: the model the renderer paints. */
 type RenderModel = Extract<PipelineResult, { status: 'rendered' }>;
@@ -147,7 +147,7 @@ const THUMBNAIL_WIDTH_PX = 104;
  * {@link ExportDialog} (filename · pages · quality · include-watermark) whose
  * choices the component resolves into a {@link PdfExportRequest} and hands to a
  * **swappable** {@link PdfExporter} — `config.pdfExporter` if the host supplied
- * one, else the {@link defaultPdfExporter}, which renders a selectable-text,
+ * one, else the built-in `defaultPdfExporter`, which renders a selectable-text,
  * vector PDF in the browser via the shared renderer (no heavy dependency, no
  * rasterisation; ADR 0012) and downloads it.
  *
@@ -189,6 +189,19 @@ const THUMBNAIL_WIDTH_PX = 104;
  * from `config.thumbnails` (seeded like {@link initialZoom}: a user toggle persists
  * across re-renders, but a deliberate config change re-syncs), and the toggle
  * button is gated by the `config.toolbar.thumbnails` flag like every other action.
+ *
+ * **E10-S3 virtualizes the large-report scroll view** and **lazy-loads the PDF
+ * exporter**. The main scrolling {@link ReportDocument} runs with
+ * `virtualizePages` on: the viewer measures the live {@link virtualViewport} of its
+ * own scroll container (on scroll, on resize, and after each render — held in a
+ * value-equal signal so re-measuring the same position never loops) and feeds it
+ * down, so a 10k-row report mounts only the pages near the viewport while every
+ * page slot still reserves its space (scroll height, positions, `data-page-number`
+ * targets and the scroll spy are all unchanged). The thumbnail rail and print
+ * mirror render single pages and never virtualize. Separately, the heavy default
+ * PDF exporter (and the renderer's PDF byte path behind it) is no longer a static
+ * import: {@link onExportConfirm} pulls it in with a dynamic `import()` only when a
+ * host actually exports, keeping it out of the component's eager load path.
  */
 @Component({
   selector: 'rdr-report-viewer',
@@ -399,6 +412,17 @@ export class ReportViewer {
   /** The scrolling page area; present only once a document is rendered. */
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
 
+  /**
+   * The live scroll metrics driving the main document's page virtualization
+   * (E10-S3), forwarded to the on-screen {@link ReportDocument}. Held with value
+   * equality so re-measuring to the same scroll position is a no-op — the
+   * after-render remeasure never re-triggers a render. `null` (nothing measured
+   * yet) makes the renderer paint every page.
+   */
+  protected readonly virtualViewport = signal<VirtualViewport | null>(null, {
+    equal: virtualViewportsEqual,
+  });
+
   /** The Find input, present only while the search bar is open (for autofocus). */
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
@@ -561,6 +585,37 @@ export class ReportViewer {
     afterRenderEffect(() => {
       this.paintActiveMatch();
     });
+
+    // Re-measure the virtualization viewport (E10-S3) after every render, so a new
+    // document, zoom or page navigation refreshes the mounted-page window. The
+    // metrics signal is value-equal, so a remeasure to the same position is a no-op
+    // and never re-triggers a render.
+    afterRenderEffect(() => {
+      this.measureVirtual();
+    });
+
+    // Keep the window correct on a viewport *resize* (which does not itself cause a
+    // render for a fixed zoom): observe the scroll area while it exists. SSR-safe —
+    // `ResizeObserver` is absent on the server, and the effect only runs in the
+    // browser after the area is in the DOM.
+    effect((onCleanup) => {
+      const area = this.scrollArea()?.nativeElement;
+      if (!area || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.measureVirtual());
+      observer.observe(area);
+      onCleanup(() => observer.disconnect());
+    });
+  }
+
+  /** Measures the scroll area's virtualization metrics into {@link virtualViewport} (E10-S3). */
+  private measureVirtual(): void {
+    const container = this.scrollArea()?.nativeElement;
+    if (!container) {
+      return;
+    }
+    this.virtualViewport.set(measureVirtualViewport(container));
   }
 
   /** Navigates to a (clamped) 1-based page, scrolling it into view in continuous mode. */
@@ -627,9 +682,14 @@ export class ReportViewer {
 
   /**
    * Resolves the dialog's choices into a {@link PdfExportRequest} and runs the
-   * active exporter (the host's `config.pdfExporter`, else {@link defaultPdfExporter}).
+   * active exporter (the host's `config.pdfExporter`, else the built-in
+   * `defaultPdfExporter`). The default exporter and the renderer's PDF byte path
+   * behind it are **lazy-loaded** with a dynamic `import()` (E10-S3) so they stay
+   * out of the component's eager load path and are fetched only on the first export
+   * — a host that supplies its own exporter (or never exports) never pulls them in.
    * The exporter owns the download; here we only build the request and close. A
-   * surfaced failure is mapped to the `(error)` output rather than thrown.
+   * surfaced failure (including a failed lazy import) is mapped to the `(error)`
+   * output rather than thrown.
    */
   protected async onExportConfirm(result: ExportDialogResult): Promise<void> {
     this.exportOpen.set(false);
@@ -637,7 +697,6 @@ export class ReportViewer {
     if (!model) {
       return;
     }
-    const exporter: PdfExporter = this.resolvedConfig().pdfExporter ?? defaultPdfExporter;
     const request: PdfExportRequest = {
       document: model.document,
       template: model.template,
@@ -648,6 +707,9 @@ export class ReportViewer {
       metadata: this.resolvedConfig().pdfMetadata,
     };
     try {
+      const exporter: PdfExporter =
+        this.resolvedConfig().pdfExporter ??
+        (await import('./default-pdf-exporter')).defaultPdfExporter;
       await exporter.export(request);
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : String(cause);
@@ -866,6 +928,8 @@ export class ReportViewer {
    * indicator correct as the document changes.
    */
   protected onScroll(): void {
+    // Refresh the virtualization window as the user scrolls (E10-S3).
+    this.measureVirtual();
     if (this.pageMode() !== 'continuous') {
       return;
     }
