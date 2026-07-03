@@ -14,8 +14,30 @@ import { defineConfig, devices } from '@playwright/test';
  * rasterizer — which is why **canonical baselines are Linux-only and generated
  * by CI** (see docs/testing/visual-regression.md). No web server is needed; the
  * fixture is rendered via `page.setContent()`.
+ *
+ * Cross-browser matrix (E10-S5): render fidelity is verified on the three browser
+ * **engines** — Blink (`chromium`, which is what Chrome *and* Edge both ship),
+ * Gecko (`firefox`), and WebKit (`webkit`, Safari's engine). Each engine
+ * rasterizes differently, so every golden's screen + print snapshot gets its own
+ * per-engine baseline via the `{projectName}` path segment
+ * (`<name>-<engine>-linux.png`). The determinism knobs below are re-asserted in
+ * every project so a device preset can't drift the viewport/scale/scheme.
+ * See docs/testing/cross-browser.md.
  */
 const isCI = !!process.env['CI'];
+
+/**
+ * The environment knobs that keep a screenshot reproducible (the OS rasterizer
+ * aside). Held in one const so every engine project re-asserts them *after* its
+ * `devices[...]` preset — otherwise a preset (e.g. Desktop Safari's device scale)
+ * would silently override them and the per-engine baselines would diverge for the
+ * wrong reason.
+ */
+const determinismKnobs = {
+  viewport: { width: 1280, height: 720 },
+  deviceScaleFactor: 1,
+  colorScheme: 'light',
+} as const;
 
 export default defineConfig({
   testDir: './e2e',
@@ -32,11 +54,7 @@ export default defineConfig({
         ['html', { outputFolder: '../../dist/.playwright/apps/visual-e2e/report', open: 'never' }],
       ]
     : [['list']],
-  use: {
-    viewport: { width: 1280, height: 720 },
-    deviceScaleFactor: 1,
-    colorScheme: 'light',
-  },
+  use: determinismKnobs,
   expect: {
     toHaveScreenshot: {
       animations: 'disabled',
@@ -47,9 +65,20 @@ export default defineConfig({
     },
   },
   projects: [
+    // One project per rendering engine. The determinism knobs are re-asserted
+    // after the device spread so no preset can override the fixed viewport /
+    // device scale / colour scheme the baselines depend on.
     {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      name: 'chromium', // Blink — represents Chrome AND Edge (same engine).
+      use: { ...devices['Desktop Chrome'], ...determinismKnobs },
+    },
+    {
+      name: 'firefox', // Gecko.
+      use: { ...devices['Desktop Firefox'], ...determinismKnobs },
+    },
+    {
+      name: 'webkit', // WebKit — Safari's engine.
+      use: { ...devices['Desktop Safari'], ...determinismKnobs },
     },
   ],
 });

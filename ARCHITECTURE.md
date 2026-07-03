@@ -111,7 +111,9 @@ Testing Library · **Playwright** (e2e + **visual-regression**) · **axe-core** 
 - **Coverage bars (CI-enforced):** engine/schema **≥90%**, UI **≥80%**.
 - **Testing guide:** [`docs/testing/test-harness.md`](docs/testing/test-harness.md);
   **visual regression:** [`docs/testing/visual-regression.md`](docs/testing/visual-regression.md)
-  ([ADR 0001](docs/adr/0001-visual-regression-determinism.md)).
+  ([ADR 0001](docs/adr/0001-visual-regression-determinism.md)); **cross-browser &
+  print fidelity:** [`docs/testing/cross-browser.md`](docs/testing/cross-browser.md)
+  ([ADR 0024](docs/adr/0024-cross-browser-visual-matrix.md)).
 - **Storybook:** [`docs/tooling/storybook.md`](docs/tooling/storybook.md)
   ([ADR 0002](docs/adr/0002-storybook-per-project-zoneless.md)).
 - **Releases & commits:** [`docs/tooling/releases.md`](docs/tooling/releases.md)

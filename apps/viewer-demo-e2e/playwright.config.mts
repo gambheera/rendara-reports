@@ -55,8 +55,11 @@ export default defineConfig({
     cwd: workspaceRoot,
     timeout: 180_000,
   },
-  /* v1 runs Chromium only for a fast, deterministic gate; the cross-browser
-     matrix is a hardening concern (brief Epic 10). */
+  /* Chromium only, by design. Functional e2e verifies interaction + wiring, not
+     pixels, so it stays on one fast, deterministic engine. Cross-browser risk in
+     this product is a *rendering* concern and is covered by the three-engine
+     screen + print visual matrix (E10-S5, apps/visual-e2e; see
+     docs/testing/cross-browser.md), not by re-running these flows per browser. */
   projects: [
     {
       name: 'chromium',

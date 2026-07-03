@@ -1,0 +1,86 @@
+# Cross-browser & print-fidelity gate (E10-S5).
+#
+# Runs the renderer's visual-regression matrix across all three browser ENGINES —
+# Blink (`chromium`, what Chrome *and* Edge ship), Gecko (`firefox`) and WebKit
+# (`webkit`, Safari's engine) — for every golden's **screen AND print** snapshot,
+# proving the report output renders on each engine (brief §9 UI-fidelity; the
+# story's "verified on Chrome, Edge, Firefox, Safari (screen + print)"). The specs
+# live in apps/visual-e2e/e2e/*.visual.spec.ts and the engine matrix is wired in
+# apps/visual-e2e/playwright.visual.config.mts. Known cross-engine differences are
+# documented in docs/testing/cross-browser.md.
+#
+# Seeding model (see docs/testing/visual-regression.md): the canonical baselines
+# are Linux-only and can only be produced in this Linux environment. Because none
+# are committed yet, this job SEEDS them (`visual:update` → renders every
+# screen+print golden on every engine, which fails only if the render itself
+# breaks) and then SELF-CHECKS (`visual` → diffs against the set just written,
+# proving cross-engine diffing is stable), and uploads the generated `-linux`
+# baselines + Playwright report as an artifact for a maintainer to review-and-
+# commit ("no unreviewed pixel diffs", brief §9). The comprehensive
+# committed-baseline regression gate is E10-S6's scope.
+#
+# Like release.yml / perf.yml / security.yml / a11y.yml / storybook.yml this is a
+# thin, self-contained slice; the broader unified `nx affected` pipeline remains
+# E0-S3's scope.
+name: Cross-browser
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: cross-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-matrix:
+    name: Visual matrix (Blink / Gecko / WebKit — screen + print)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # All three engines are needed for the matrix (Chrome/Edge collapse onto the
+      # single Blink `chromium`); `--with-deps` pulls the Linux system libraries.
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      # SEED: render every golden's screen + print snapshot on every engine and
+      # write the canonical `-linux` baselines. Fails only if a render itself
+      # breaks on some engine — the cross-browser fidelity signal this story is
+      # about. `--skip-nx-cache` keeps it from reusing a stale cached run.
+      - name: Seed cross-browser baselines (screen + print)
+        run: pnpm nx run visual-e2e:visual:update --skip-nx-cache
+
+      # SELF-CHECK: diff against the set just seeded, proving per-engine diffing is
+      # deterministic. Green here means the matrix is internally consistent; the
+      # regression gate over committed baselines is E10-S6.
+      - name: Self-check the seeded baselines
+        run: pnpm nx run visual-e2e:visual --skip-nx-cache
+
+      # The generated `-linux` baselines are the canonical set a maintainer commits
+      # (Windows dev machines can't produce Linux PNGs). Uploaded with the report
+      # even on failure so a broken engine's diff is inspectable.
+      - name: Upload cross-browser baselines + report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-browser-visual
+          path: |
+            apps/visual-e2e/e2e/__screenshots__/**/*-linux.png
+            dist/.playwright/apps/visual-e2e/report
+          if-no-files-found: warn
