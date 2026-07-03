@@ -27,7 +27,11 @@
       "executor": "nx:run-commands",
       "dependsOn": ["bundle"],
       "options": {
-        "commands": ["node tools/verify-viewer-pack.mjs", "node tools/verify-viewer-treeshake.mjs"],
+        "commands": [
+          "node tools/verify-viewer-pack.mjs",
+          "node tools/verify-viewer-treeshake.mjs",
+          "node tools/verify-viewer-budget.mjs"
+        ],
         "parallel": false
       }
     },

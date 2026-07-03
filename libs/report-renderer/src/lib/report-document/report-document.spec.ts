@@ -222,6 +222,146 @@ describe('ReportDocument (E4-S4)', () => {
     expect(container.querySelector('.rdr-watermark')).toBeNull();
   });
 
+  describe('page virtualization (E10-S3)', () => {
+    /** Counts mounted per-page renderers (`.rdr-page`) vs. laid-out slots. */
+    function counts(root: ParentNode): { slots: number; sheets: number } {
+      return {
+        slots: root.querySelectorAll('.rdr-page-slot').length,
+        sheets: root.querySelectorAll('.rdr-page').length,
+      };
+    }
+
+    it('renders every page when virtualization is off (default, unchanged)', async () => {
+      const { doc, template } = multiPageDoc(400);
+      expect(doc.pageCount).toBeGreaterThan(5);
+      const { container } = await render(ReportDocument, {
+        inputs: { document: doc, template },
+      });
+      const { slots, sheets } = counts(container);
+      expect(slots).toBe(doc.pageCount);
+      expect(sheets).toBe(doc.pageCount);
+    });
+
+    it('renders every page when virtualize is on but no viewport is measured yet', async () => {
+      const { doc, template } = multiPageDoc(400);
+      const { container } = await render(ReportDocument, {
+        inputs: { document: doc, template, virtualizePages: true, virtualViewport: null },
+      });
+      expect(counts(container).sheets).toBe(doc.pageCount);
+    });
+
+    it('mounts only the windowed pages while keeping every slot laid out', async () => {
+      const { doc, template } = multiPageDoc(400);
+      const stride = doc.geometry.pagePx.heightPx + 24;
+      const { container } = await render(ReportDocument, {
+        inputs: {
+          document: doc,
+          template,
+          virtualizePages: true,
+          // Scrolled to the top: only the first pages (+ overscan) are visible.
+          virtualViewport: {
+            scrollTop: 0,
+            viewportHeight: stride, // ~1 page tall
+            contentTopPx: 0,
+            pageStridePx: stride,
+          },
+        },
+      });
+
+      const { slots, sheets } = counts(container);
+      // Every slot is still present (scroll height + targets preserved)…
+      expect(slots).toBe(doc.pageCount);
+      // …but only a small window mounts its renderer, far fewer than the total.
+      expect(sheets).toBeGreaterThan(0);
+      expect(sheets).toBeLessThan(doc.pageCount);
+
+      // The mounted sheets are the leading pages; a far page is an empty slot.
+      const firstSlot = container.querySelector('.rdr-page-slot[data-page-number="1"]');
+      const lastSlot = container.querySelector(
+        `.rdr-page-slot[data-page-number="${doc.pageCount}"]`,
+      );
+      expect(firstSlot?.querySelector('.rdr-page')).not.toBeNull();
+      expect(lastSlot?.querySelector('.rdr-page')).toBeNull();
+    });
+
+    it('slides the mounted window as the viewport scrolls down', async () => {
+      const { doc, template } = multiPageDoc(400);
+      const stride = doc.geometry.pagePx.heightPx + 24;
+      const midPage = Math.floor(doc.pageCount / 2);
+      const { container } = await render(ReportDocument, {
+        inputs: {
+          document: doc,
+          template,
+          virtualizePages: true,
+          // The scroll spy would track the mid page as current here.
+          currentPage: midPage,
+          virtualViewport: {
+            scrollTop: (midPage - 1) * stride,
+            viewportHeight: stride,
+            contentTopPx: 0,
+            pageStridePx: stride,
+          },
+        },
+      });
+
+      // Page 1 is now off-window (empty slot); the mid page is mounted.
+      const firstSlot = container.querySelector('.rdr-page-slot[data-page-number="1"]');
+      const midSlot = container.querySelector(`.rdr-page-slot[data-page-number="${midPage}"]`);
+      expect(firstSlot?.querySelector('.rdr-page')).toBeNull();
+      expect(midSlot?.querySelector('.rdr-page')).not.toBeNull();
+    });
+
+    it('always mounts the current page even when it is outside the window', async () => {
+      const { doc, template } = multiPageDoc(400);
+      const stride = doc.geometry.pagePx.heightPx + 24;
+      const { container } = await render(ReportDocument, {
+        inputs: {
+          document: doc,
+          template,
+          virtualizePages: true,
+          // Window pinned at the top, but the current page is the last one (a
+          // search/nav jump sets this before the scroll settles).
+          currentPage: doc.pageCount,
+          virtualViewport: {
+            scrollTop: 0,
+            viewportHeight: stride,
+            contentTopPx: 0,
+            pageStridePx: stride,
+          },
+        },
+      });
+
+      const lastSlot = container.querySelector(
+        `.rdr-page-slot[data-page-number="${doc.pageCount}"]`,
+      );
+      expect(lastSlot?.querySelector('.rdr-page')).not.toBeNull();
+    });
+
+    it('does not virtualize in single layout (only the current page renders anyway)', async () => {
+      const { doc, template } = multiPageDoc(400);
+      const stride = doc.geometry.pagePx.heightPx + 24;
+      const { container } = await render(ReportDocument, {
+        inputs: {
+          document: doc,
+          template,
+          layout: 'single',
+          currentPage: 3,
+          virtualizePages: true,
+          virtualViewport: {
+            scrollTop: 0,
+            viewportHeight: stride,
+            contentTopPx: 0,
+            pageStridePx: stride,
+          },
+        },
+      });
+      const { slots, sheets } = counts(container);
+      expect(slots).toBe(1);
+      expect(sheets).toBe(1);
+      expect(container.querySelector('.rdr-page-slot')?.getAttribute('data-page-number')).toBe('3');
+    });
+  });
+
   it('measures the host via ResizeObserver to drive fit modes (no availableSize)', async () => {
     // jsdom has no ResizeObserver; install a controllable mock so the measurement
     // path runs and a simulated resize updates the resolved fit-width zoom.

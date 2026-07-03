@@ -742,6 +742,28 @@ describe('ReportViewer (E8-S3 export PDF)', () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('lazy-loads and runs the default exporter when the host supplies none (E10-S3)', async () => {
+    // No `config.pdfExporter` → the component dynamically imports the default
+    // exporter and generates the PDF; the run completes without surfacing an error
+    // and the dialog closes, proving the lazy import path is wired end-to-end.
+    const error = vi.fn<(e: ViewerError) => void>();
+    const harness = await render(ReportViewer, {
+      inputs: { template: golden.template, data: multiPageData },
+      on: { error },
+    });
+    await flush();
+    harness.fixture.detectChanges();
+    const container = harness.fixture.nativeElement as HTMLElement;
+
+    openDialog(container);
+    fireEvent.click(query<HTMLButtonElement>(container, '.rdr-export-btn--primary'));
+    await flush(); // dynamic import() + export() resolve
+    harness.fixture.detectChanges();
+
+    expect(error).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('passes only the current page when the Current scope is chosen', async () => {
     const { exporter, calls } = stubExporter();
     const { container } = await renderViewer({ pdfExporter: exporter });
@@ -1285,5 +1307,66 @@ describe('ReportViewer RTL (E10-S2)', () => {
 
     const page = container.querySelector<HTMLElement>('.rdr-viewer-scroll .rdr-page');
     expect(page?.getAttribute('dir')).toBe('rtl');
+  });
+});
+
+describe('ReportViewer (E10-S3 page virtualization)', () => {
+  /** Pins a scroll container's geometry so measurement yields a small, real window. */
+  function pinViewport(scrollArea: HTMLElement, opts: { clientHeight: number; stride: number }) {
+    Object.defineProperty(scrollArea, 'clientHeight', {
+      value: opts.clientHeight,
+      configurable: true,
+    });
+    scrollArea.scrollTop = 0;
+    scrollArea.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    const slots = scrollArea.querySelectorAll<HTMLElement>('.rdr-page-slot');
+    slots.forEach((slot, i) => {
+      slot.getBoundingClientRect = () => ({ top: i * opts.stride, height: opts.stride }) as DOMRect;
+    });
+  }
+
+  it('mounts only the windowed pages in the scroll view while the print mirror keeps all', async () => {
+    // A larger report (~400 line items → many pages) so the window is well below
+    // the total and the effect is unambiguous.
+    const bigData = {
+      invoice: {
+        ...(golden.data as { invoice: Record<string, unknown> }).invoice,
+        lineItems: Array.from({ length: 400 }, (_, i) => ({
+          description: `Line item ${i + 1}`,
+          quantity: 1,
+          unitPrice: 100,
+          amount: 100,
+        })),
+      },
+    };
+    const harness = await render(ReportViewer, {
+      inputs: { template: golden.template, data: bigData },
+    });
+    await flush();
+    harness.fixture.detectChanges();
+    const container = harness.fixture.nativeElement as HTMLElement;
+
+    const scrollArea = container.querySelector<HTMLElement>('.rdr-viewer-scroll');
+    if (scrollArea === null) throw new Error('expected the scroll area');
+    const total = container.querySelectorAll('.rdr-viewer-scroll .rdr-page-slot').length;
+    expect(total).toBeGreaterThan(5);
+
+    // A tiny viewport (300px) with a large per-page stride (1000px) → only the first
+    // pages plus overscan fall inside the window.
+    pinViewport(scrollArea, { clientHeight: 300, stride: 1000 });
+    fireEvent.scroll(scrollArea);
+    await flush();
+    harness.fixture.detectChanges();
+
+    const mainSheets = container.querySelectorAll('.rdr-viewer-scroll .rdr-page').length;
+    const printSheets = container.querySelectorAll('.rdr-viewer-print .rdr-page').length;
+
+    // The main scroll view is windowed: fewer mounted sheets than pages, but > 0…
+    expect(mainSheets).toBeGreaterThan(0);
+    expect(mainSheets).toBeLessThan(total);
+    // …every slot is still laid out, so the scroll height and targets are intact…
+    expect(container.querySelectorAll('.rdr-viewer-scroll .rdr-page-slot').length).toBe(total);
+    // …and the print mirror (single-page docs) is never virtualized — one per page.
+    expect(printSheets).toBe(total);
   });
 });

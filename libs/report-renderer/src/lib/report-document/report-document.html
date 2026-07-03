@@ -9,6 +9,10 @@
     [style]="slotStyle()"
     [attr.data-page-number]="page.pageNumber"
   >
+    <!-- The slot always reserves its full (scaled) box so the scroll height, page
+         positions and scroll targets are identical whether the page is mounted or
+         not; only the expensive per-page renderer is virtualized (E10-S3). -->
+    @if (shouldRenderPage(page.index)) {
     <rdr-report-renderer
       [page]="page"
       [geometry]="geo"
@@ -21,6 +25,7 @@
       [highlight]="highlight()"
       [direction]="direction()"
     />
+    }
   </div>
   }
 </div>

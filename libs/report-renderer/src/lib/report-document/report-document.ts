@@ -22,9 +22,12 @@ import type { RendaraTemplate } from '@rendara/report-schema';
 import {
   resolveZoomFactor,
   slotSize,
+  visiblePageWindow,
   type PageLayoutMode,
+  type PageWindow,
   type SheetSize,
   type ViewportSize,
+  type VirtualViewport,
   type ZoomSpec,
 } from '../document-view-model';
 import { ReportRenderer } from '../report-renderer/report-renderer';
@@ -70,6 +73,18 @@ import { RENDERER_DOCUMENT_CSS, RENDERER_PRINT_CSS, RENDERER_THEME_CSS } from '.
  * E4-S8 carries the shared {@link RENDERER_PRINT_CSS} print stylesheet so the
  * stacked pages collapse their inter-page gaps and the grey backdrop turns white
  * under `@media print`; it never affects on-screen rendering or the DOM.
+ *
+ * E10-S3 adds **page virtualization** for the continuous scroll view: with
+ * {@link virtualizePages} on, every page *slot* is still emitted (so the scroll
+ * height, page positions, `data-page-number` scroll targets and per-page aria are
+ * unchanged — a slot for an unmounted page is simply empty), but the expensive
+ * per-page {@link ReportRenderer} is mounted only for the pages inside — or within
+ * the overscan of — the viewport, computed by the pure {@link visiblePageWindow}
+ * from the {@link virtualViewport} the host measures. This keeps a 10k-row report
+ * responsive without changing the paginator's output: the window only decides
+ * *which already-paginated pages to paint*. It is opt-in (default off) so the
+ * designer canvas and the print/thumbnail single-page renders are untouched, and
+ * degrades to "render every page" whenever no viewport has been measured.
  */
 @Component({
   selector: 'rdr-report-document',
@@ -116,6 +131,23 @@ export class ReportDocument {
    * document byte-stable. Driven by the viewer's in-report search.
    */
   readonly highlight = input<string | null>(null);
+  /**
+   * Whether to virtualize the continuous scroll view (E10-S3). When `true`, every
+   * page slot is still laid out but only the pages inside the {@link virtualViewport}
+   * (± overscan) mount their per-page renderer, so a large report stays responsive.
+   * `false` (the default) renders every page — the design-mode canvas and the
+   * single-page print/thumbnail renders never virtualize. Has no effect in
+   * `'single'` layout (only one page is painted anyway).
+   */
+  readonly virtualizePages = input<boolean>(false);
+  /**
+   * Live scroll metrics that drive the virtualization window (E10-S3), measured by
+   * the host that owns the scroll container (the viewer). `null` — the default, and
+   * whenever nothing has been measured yet — means "render every page", so a page
+   * is never hidden on unmeasured input. Ignored unless {@link virtualizePages} is
+   * on and the layout is `'continuous'`.
+   */
+  readonly virtualViewport = input<VirtualViewport | null>(null);
 
   /** Emits the resolved scale factor whenever it changes (e.g. for a "100%" readout). */
   readonly zoomChange = output<number>();
@@ -153,6 +185,41 @@ export class ReportDocument {
 
   /** The scaled layout box reserved around each page sheet at the current zoom. */
   protected readonly slot = computed<SheetSize>(() => slotSize(this.sheet(), this.effectiveZoom()));
+
+  /**
+   * The window of page indices whose per-page renderer is mounted (E10-S3), or
+   * `null` to mount every page. Virtualization is active only when opted in, in
+   * continuous layout, and once the host has measured a {@link virtualViewport};
+   * otherwise every page renders (the pre-E10-S3 behaviour). The maths is the pure
+   * {@link visiblePageWindow}.
+   */
+  protected readonly renderedWindow = computed<PageWindow | null>(() => {
+    if (!this.virtualizePages() || this.layout() !== 'continuous') {
+      return null;
+    }
+    const viewport = this.virtualViewport();
+    if (!viewport) {
+      return null;
+    }
+    return visiblePageWindow({ ...viewport, pageCount: this.document().pageCount });
+  });
+
+  /**
+   * Whether page `index` (0-based) mounts its per-page renderer. `true` for every
+   * page when not virtualizing; otherwise the pages inside the window plus the
+   * current page — kept mounted so navigation/search targets always exist even
+   * before a scroll settles the window.
+   */
+  protected shouldRenderPage(index: number): boolean {
+    const window = this.renderedWindow();
+    if (window === null) {
+      return true;
+    }
+    if (index === this.currentPage() - 1) {
+      return true;
+    }
+    return index >= window.startIndex && index <= window.endIndex;
+  }
 
   constructor() {
     const destroyRef = inject(DestroyRef);

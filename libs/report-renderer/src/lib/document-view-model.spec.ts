@@ -9,10 +9,12 @@ import {
 
 import {
   buildDocumentViewModel,
+  DEFAULT_PAGE_OVERSCAN,
   MAX_ZOOM,
   MIN_ZOOM,
   resolveZoomFactor,
   slotSize,
+  visiblePageWindow,
   type SheetSize,
 } from './document-view-model';
 
@@ -219,5 +221,73 @@ describe('buildDocumentViewModel (E4-S4)', () => {
     const { doc, template } = multiPageDoc();
     const vm = buildDocumentViewModel(doc, { template });
     expect(vm.pages.every((p) => p.watermark === null)).toBe(true);
+  });
+});
+
+/**
+ * Page-virtualization window math (E10-S3). Pure arithmetic over uniform page
+ * geometry: which already-paginated pages the continuous scroll view mounts, given
+ * the live scroll metrics. No DOM — the {@link ReportDocument} feeds it measured
+ * (or test-pinned) metrics.
+ */
+describe('visiblePageWindow', () => {
+  // A document of 100 pages, each slot 200px tall with a 24px gap → 224px stride,
+  // the first slot sitting at the top of a 500px-tall scroll viewport.
+  const base = { contentTopPx: 0, pageStridePx: 224, viewportHeight: 500, pageCount: 100 };
+
+  it('windows to the visible band plus the default overscan at the top', () => {
+    // Scrolled to the top: pages 0..2 are visible (500 / 224 ≈ 2.23), so with the
+    // default overscan of 2 the window is [0, 4] (start clamped at 0).
+    const win = visiblePageWindow({ ...base, scrollTop: 0 });
+    expect(win).toEqual({ startIndex: 0, endIndex: 2 + DEFAULT_PAGE_OVERSCAN });
+  });
+
+  it('slides the window as the viewport scrolls down', () => {
+    // Scrolled so the band [4480, 4980] covers pages 20..22; ±2 overscan → [18, 24].
+    const win = visiblePageWindow({ ...base, scrollTop: 20 * 224 });
+    expect(win).toEqual({ startIndex: 18, endIndex: 24 });
+  });
+
+  it('clamps the window to the last page near the end of the document', () => {
+    // Scrolled to the very bottom: the band sits over the final pages and the
+    // end never exceeds pageCount - 1.
+    const win = visiblePageWindow({ ...base, scrollTop: 100 * 224 });
+    expect(win.endIndex).toBe(base.pageCount - 1);
+    expect(win.startIndex).toBeLessThanOrEqual(win.endIndex);
+  });
+
+  it('honours an explicit overscan of 0 (exactly the visible pages)', () => {
+    const win = visiblePageWindow({ ...base, scrollTop: 0, overscan: 0 });
+    // 500 / 224 spans pages 0..2 inclusive.
+    expect(win).toEqual({ startIndex: 0, endIndex: 2 });
+  });
+
+  it('accounts for the document offset within the scroll content', () => {
+    // The document starts 1000px down (e.g. below a toolbar in the scroll content);
+    // until scrolled past that offset, only the first pages are near the viewport.
+    const win = visiblePageWindow({ ...base, contentTopPx: 1000, scrollTop: 0, overscan: 0 });
+    expect(win).toEqual({ startIndex: 0, endIndex: 0 });
+  });
+
+  it('returns an empty window for a document with no pages', () => {
+    const win = visiblePageWindow({ ...base, pageCount: 0, scrollTop: 0 });
+    expect(win.endIndex).toBeLessThan(win.startIndex);
+  });
+
+  it('falls back to rendering every page when the stride is not yet measured', () => {
+    // A zero/negative stride means the container has not been laid out — never hide
+    // a page on unmeasured input; render the whole document.
+    const win = visiblePageWindow({ ...base, pageStridePx: 0, scrollTop: 0 });
+    expect(win).toEqual({ startIndex: 0, endIndex: base.pageCount - 1 });
+  });
+
+  it('falls back to rendering every page when the viewport height is unknown', () => {
+    const win = visiblePageWindow({ ...base, viewportHeight: 0, scrollTop: 0 });
+    expect(win).toEqual({ startIndex: 0, endIndex: base.pageCount - 1 });
+  });
+
+  it('falls back to rendering every page for non-finite metrics', () => {
+    const win = visiblePageWindow({ ...base, scrollTop: Number.NaN });
+    expect(win).toEqual({ startIndex: 0, endIndex: base.pageCount - 1 });
   });
 });

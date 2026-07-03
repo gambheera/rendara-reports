@@ -374,6 +374,8 @@
         [currentPage]="currentPage()"
         [highlight]="searchHighlight()"
         [direction]="direction()"
+        [virtualizePages]="true"
+        [virtualViewport]="virtualViewport()"
         (zoomChange)="onZoomChange($event)"
       />
     </div>

@@ -113,6 +113,90 @@ export function slotSize(sheet: SheetSize, zoom: number): SheetSize {
   return { widthPx: sheet.widthPx * zoom, heightPx: sheet.heightPx * zoom };
 }
 
+/**
+ * Live scroll metrics for the page-virtualization window (E10-S3). A large report
+ * paginates to many pages; painting every page's full DOM in the viewer's
+ * continuous scroll view is wasteful, so the {@link ReportDocument} keeps every
+ * (cheap, correctly-sized) page *slot* but only mounts the expensive per-page
+ * renderer for the pages inside — or near — the viewport. The component measures
+ * these from the scroll container (or a test pins them); the windowing itself is
+ * the pure {@link visiblePageWindow} below.
+ */
+export interface VirtualViewport {
+  /** The scroll container's current `scrollTop` (px). */
+  readonly scrollTop: number;
+  /** The scroll container's visible height (`clientHeight`, px). */
+  readonly viewportHeight: number;
+  /** Top of the first page slot within the scroll container's scrollable content (px). */
+  readonly contentTopPx: number;
+  /** Vertical stride between consecutive page slots — scaled slot height + inter-page gap (px). */
+  readonly pageStridePx: number;
+}
+
+/** An inclusive, 0-based range of page indices to render; `endIndex < startIndex` means empty. */
+export interface PageWindow {
+  /** First page index to render (inclusive, 0-based). */
+  readonly startIndex: number;
+  /** Last page index to render (inclusive, 0-based). */
+  readonly endIndex: number;
+}
+
+/** Extra pages rendered above and below the viewport so scrolling reveals ready content. */
+export const DEFAULT_PAGE_OVERSCAN = 2;
+
+/** Parameters for {@link visiblePageWindow}: the live {@link VirtualViewport} plus the document shape. */
+export interface PageWindowParams extends VirtualViewport {
+  /** Total number of pages in the document. */
+  readonly pageCount: number;
+  /** Pages of buffer to render on each side of the visible band (defaults to {@link DEFAULT_PAGE_OVERSCAN}). */
+  readonly overscan?: number;
+}
+
+/**
+ * Computes the inclusive range of page indices whose slots intersect the viewport
+ * (expanded by `overscan`), for the {@link ReportDocument}'s continuous-scroll
+ * virtualization (E10-S3). Pure arithmetic over uniform page geometry — every page
+ * of a document shares one sheet size, so the slot stride is constant.
+ *
+ * Because it only decides *which already-paginated pages to mount*, it cannot
+ * change the layout: the paginator's page count and per-page content are
+ * untouched, and every page slot still reserves its full height, so the scroll
+ * range and page positions are identical whether a page is mounted or not.
+ *
+ * Degenerate inputs fall back to "render everything" (a non-positive stride or a
+ * non-finite metric means the container hasn't been measured yet), so
+ * virtualization only ever *narrows* rendering once real metrics are known — it
+ * never hides a page it shouldn't. An empty document returns an empty window.
+ */
+export function visiblePageWindow(params: PageWindowParams): PageWindow {
+  const { scrollTop, viewportHeight, contentTopPx, pageStridePx, pageCount } = params;
+  const overscan = Math.max(0, Math.floor(params.overscan ?? DEFAULT_PAGE_OVERSCAN));
+
+  if (pageCount <= 0) {
+    return { startIndex: 0, endIndex: -1 };
+  }
+  const lastIndex = pageCount - 1;
+  // Without a usable stride/viewport we cannot window safely — render all pages.
+  if (
+    !Number.isFinite(pageStridePx) ||
+    pageStridePx <= 0 ||
+    !Number.isFinite(viewportHeight) ||
+    viewportHeight <= 0 ||
+    !Number.isFinite(scrollTop) ||
+    !Number.isFinite(contentTopPx)
+  ) {
+    return { startIndex: 0, endIndex: lastIndex };
+  }
+
+  const topOffset = scrollTop - contentTopPx;
+  const firstVisible = Math.floor(topOffset / pageStridePx);
+  const lastVisible = Math.floor((topOffset + viewportHeight) / pageStridePx);
+
+  const startIndex = Math.max(0, Math.min(lastIndex, firstVisible - overscan));
+  const endIndex = Math.max(startIndex, Math.min(lastIndex, lastVisible + overscan));
+  return { startIndex, endIndex };
+}
+
 /** Options for {@link buildDocumentViewModel} (mirrors the per-page options plus zoom/viewport). */
 export interface DocumentViewOptions {
   /** Zoom spec — a scale factor or a fit mode; defaults to `1`. */
