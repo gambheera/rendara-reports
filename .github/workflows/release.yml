@@ -1,16 +1,23 @@
-# Release tooling & commit hygiene (E0-S7).
+# Release tooling & commit hygiene (E0-S7) + the real npm publish (E10-S7).
 #
-# Two independent gates that enforce commit hygiene and prove the release flow
-# in CI (local git hooks can be bypassed with --no-verify, so the checks are
-# repeated here):
+# PR gates (every push/PR):
 #   * commitlint      — validate every commit on the PR against Conventional Commits.
-#   * publish-dry-run — `pnpm -r publish --dry-run` for the publishable packages
-#                       (no real publish — packaging/APF build lands in E9).
+#   * publish-dry-run — tools/publish-packages.mjs --dry-run: release-readiness
+#                       checks + pack gates + `npm publish --dry-run` of the dists.
+#   * viewer-apf-build / schema-pack / viewer-demo-integration / viewer-clean-room
+#                     — the package-level release gates (E9, docs/tooling/releases.md).
+#
+# Release (push to main only): the `publish` job runs after every gate above is
+# green — real `npm publish` of dist/libs/report-schema + dist/libs/report-viewer
+# with provenance, release git tags pushed, then a registry clean-room smoke of
+# the just-published packages. It no-ops (skips) until the NPM_TOKEN secret is
+# configured, and skips versions already on the registry, so re-runs are safe.
+# See ADR 0026 + docs/tooling/releases.md.
 #
 # Like .github/workflows/storybook.yml this is a thin, self-contained slice.
-# E0-S3 (CI pipeline) should fold these into the main `nx affected` pipeline
-# (install -> lint -> typecheck -> test -> build) with Nx caching + branch
-# protection, and may then drop this file.
+# E0-S3 (CI pipeline) should fold the PR gates into the main `nx affected`
+# pipeline (install -> lint -> typecheck -> test -> build) with Nx caching +
+# branch protection.
 name: Release
 
 on:
@@ -73,6 +80,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Release-readiness checks + pack gates + `npm publish --dry-run` of the
+      # dist artifacts — the same script the real publish runs (E10-S7).
       - name: Dry-run publish of @rendara/report-schema + @rendara/report-viewer
         run: pnpm release:dry-run
 
@@ -194,3 +203,72 @@ jobs:
       # unavailable" regression a build-only check misses). See ADR 0019.
       - name: Clean-room install + render smoke test
         run: pnpm nx run report-viewer:clean-room --skip-nx-cache
+
+  publish:
+    name: Publish to npm + tag (E10-S7) — main only
+    # Real publish only from main, and only after every release gate is green.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs:
+      - commitlint
+      - publish-dry-run
+      - viewer-apf-build
+      - schema-pack
+      - viewer-demo-integration
+      - viewer-clean-room
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release git tags
+      id-token: write # npm --provenance (OIDC)
+    steps:
+      - uses: actions/checkout@v4
+
+      # The secrets context is unavailable in job-level `if`, so detect the
+      # token in a step: without NPM_TOKEN every publish step below skips and
+      # the job stays green (the release simply hasn't been armed yet).
+      - name: Detect NPM_TOKEN
+        id: npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: echo "have=${{ env.NPM_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Install pnpm
+        if: steps.npm.outputs.have == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Setup Node (npmjs registry auth)
+        if: steps.npm.outputs.have == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        if: steps.npm.outputs.have == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Readiness checks + pack gates + real `npm publish` of the dists (skips
+      # versions already on the registry) + release git tags. See ADR 0026.
+      - name: Publish @rendara/report-schema + @rendara/report-viewer
+        if: steps.npm.outputs.have == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: pnpm release:publish
+
+      - name: Push release tags
+        if: steps.npm.outputs.have == 'true'
+        run: git push origin --tags
+
+      # QA gate (E10-S7): clean-room install of the PUBLISHED packages — fresh
+      # external Angular app, viewer installed from npmjs (not a local tarball),
+      # AOT build, headless-Chromium render; published schema validates a golden
+      # in plain Node. Waits (bounded) for registry propagation.
+      - name: Install Playwright browsers
+        if: steps.npm.outputs.have == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Clean-room smoke of the published packages
+        if: steps.npm.outputs.have == 'true'
+        run: pnpm smoke:published

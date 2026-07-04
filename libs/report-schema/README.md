@@ -119,3 +119,12 @@ pnpm fixtures:generate          # or: npx nx run report-schema:generate-fixtures
 ```sh
 npx nx test report-schema
 ```
+
+## Versioning & migration policy (E10-S7)
+
+The package follows **semver** (release notes: [`CHANGELOG.md`](CHANGELOG.md));
+the Template JSON contract is versioned separately by `schemaVersion` /
+`SCHEMA_VERSION`. What counts as a contract change, how `schemaVersion` bumps
+map to semver, and what every migration must guarantee is defined in the
+[schema versioning & migration policy](../../docs/schema-versioning.md).
+Consumer upgrade guidance: [integration & upgrade guide](../../docs/guides/upgrading.md).
