@@ -80,7 +80,8 @@ Since **E10-S5**, the `Cross-browser` workflow
 performs step 2 for the whole engine matrix on Linux: it seeds
 (`visual:update`), self-checks (`visual`), and uploads the generated `-linux.png`
 set + report as the `cross-browser-visual` artifact for a maintainer to commit.
-The comprehensive regression gate over those committed baselines is **E10-S6**.
+The comprehensive regression gate over those committed baselines is the **E10-S6**
+`Visual regression` workflow — see [The comprehensive gate](#the-comprehensive-gate-e10-s6).
 
 **E4-S8** defines the **complete render baseline set** (the screen + print matrix
 above) but, on a Windows dev machine, still cannot produce the canonical
@@ -129,6 +130,82 @@ applied by the shared `e2e/fixture-page.ts` helper.
 + on-screen chrome + the print stylesheet). A golden spec supplies only its
 serialized HTML and a test id via `fixtureDocument(html, testId)`, then asserts a
 screen and a print `toHaveScreenshot`.
+
+## The comprehensive gate (E10-S6)
+
+E10-S6 is the pre-release capstone: **one** gate that diffs every golden — across
+**screen / print / zoom / RTL**, on all three engines — against the *committed*
+canonical baselines, and proves the sweep is stable over repeats. It sits on top
+of, and is complementary to, the E10-S5 seed job: `cross-browser.yml` **produces**
+the baselines, [`visual.yml`](../../.github/workflows/visual.yml) **gates** over
+them. Rationale in [ADR 0025](../adr/0025-comprehensive-visual-gate.md).
+
+### The complete golden set
+
+Every `*.visual.spec.ts` under `apps/visual-e2e/e2e`, and the render dimension it
+covers. Each snapshot has **one baseline per engine** (`chromium` / `firefox` /
+`webkit`), so the committed set is **16 snapshots × 3 engines = 48** `-linux.png`.
+
+| Spec                                 | Golden                              | Screen | Print | Dimension exercised    |
+| ------------------------------------ | ----------------------------------- | :----: | :---: | ---------------------- |
+| `certificate-page.visual.spec.ts`    | Certificate (text + shapes + image) |   ✓    |   ✓   | screen + print         |
+| `element-types.visual.spec.ts`       | One of each element type            |   ✓    |   ✓   | screen + print         |
+| `plain-table.visual.spec.ts`         | Ungrouped data table                |   ✓    |   ✓   | screen + print         |
+| `grouped-table.visual.spec.ts`       | Grouped data table                  |   ✓    |   ✓   | screen + print         |
+| `multi-page-document.visual.spec.ts` | Multi-page document, `scale()`      |   ✓    |   ✓   | **zoom** + screen/print |
+| `watermark-page.visual.spec.ts`      | Watermarked page                    |   ✓    |   ✓   | screen + print         |
+| `rtl-table.visual.spec.ts`           | Right-to-left mirrored table        |   ✓    |   ✓   | **RTL** + screen/print  |
+| `search-highlight-page.visual.spec.ts` | In-report search highlight        |   ✓    |   —   | screen                 |
+| `harness.visual.spec.ts`             | E0-S5 determinism smoke fixture     |   ✓    |   —   | screen                 |
+
+(`style-isolation.visual.spec.ts` is assertion-based — computed styles inside a
+Shadow root — so it takes no screenshot and has no baseline; the completeness
+guard derives that automatically from its lack of `toHaveScreenshot` calls.)
+
+### Determinism over repeated runs
+
+The gate runs the whole matrix, then re-runs it under the `determinism`
+configuration (`--repeat-each=3` — every golden rendered three times per engine
+against the same baseline). With `retries: 0` kept in the config a flake **fails**
+the build instead of being retried away — the QA's "deterministic over repeated CI
+runs". An audit for E10-S6 found no nondeterminism to fix; the repeat pass is what
+locks that in.
+
+```bash
+pnpm visual:determinism        # nx run visual-e2e:visual:determinism (--repeat-each=3)
+```
+
+### The completeness guard
+
+A `playwright test` run only checks the goldens it finds a committed baseline for,
+so a spec added without a baseline would silently fall out of the gate.
+[`tools/check-visual-baselines.mjs`](../../tools/check-visual-baselines.mjs) closes
+that hole: it derives the expected set from the specs (`toHaveScreenshot('…')`) ×
+the engines (the config's `projects[].name`) and diffs it against what is
+committed, failing on **missing** *or* **orphan** baselines. Nothing is
+hard-coded, so it self-updates as goldens/engines change.
+
+```bash
+pnpm visual:verify-baselines                       # assert the -linux set is exactly complete
+VISUAL_BASELINE_PLATFORM=win32 pnpm visual:verify-baselines   # dry-run against a local throwaway set
+```
+
+### Self-arming bootstrap
+
+Canonical baselines are Linux-only and none are committed on day one, so the gate
+classifies the committed set (`--mode=detect`) and adapts:
+
+- **bootstrap** — nothing committed yet: the gate is *armed but unseeded* and stays
+  **green** (there is nothing to regress against). Download the `cross-browser-visual`
+  artifact from the E10-S5 job and commit its `-linux.png` set to activate it.
+- **strict** — the full set is committed: run the completeness guard, the diff
+  (`pnpm visual`), and the determinism pass. A real diff or flake fails the build.
+- a **partial** set (some committed, some missing, or an orphan) fails the gate
+  outright — a human error to fix, not a state to gate through.
+
+The gate therefore stays green through the seeding bootstrap and activates the
+moment the baselines are committed — no knowingly-red check, and no auto-seeding
+that would bypass review ("no unreviewed pixel diffs", brief §9).
 
 ## Adding a visual test in later stories
 

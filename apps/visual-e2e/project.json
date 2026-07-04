@@ -6,6 +6,7 @@
   "tags": ["type:e2e"],
   "// visual": "Visual regression is a distinct `visual` target (not `e2e`), so the functional e2e gate stays independent of pixel baselines. Config is named playwright.visual.config.mts so the @nx/playwright plugin does not infer an `e2e` target here.",
   "// matrix": "E10-S5: the default `visual` run covers the full engine matrix (chromium/firefox/webkit) for screen + print; the `chromium`/`firefox`/`webkit` configurations narrow a run to one engine for local iteration. See docs/testing/cross-browser.md.",
+  "// determinism": "E10-S6: the `determinism` configuration re-renders every golden 3x per engine (--repeat-each=3) against the committed baselines, proving the sweep is stable over repeated runs (QA: deterministic over repeated CI runs). `retries: 0` in the config is kept so a flake fails instead of being masked. See docs/testing/visual-regression.md.",
   "targets": {
     "visual": {
       "executor": "nx:run-commands",
@@ -19,6 +20,9 @@
       "configurations": {
         "update": {
           "command": "playwright test --config=playwright.visual.config.mts --update-snapshots"
+        },
+        "determinism": {
+          "command": "playwright test --config=playwright.visual.config.mts --repeat-each=3"
         },
         "chromium": {
           "command": "playwright test --config=playwright.visual.config.mts --project=chromium"
