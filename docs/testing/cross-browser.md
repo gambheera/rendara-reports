@@ -100,10 +100,13 @@ prove per-engine diffing is stable), and uploads the generated `-linux` baseline
 To adopt them, a maintainer downloads the `cross-browser-visual` artifact and
 commits the `-linux.png` files (reviewing the images — "no unreviewed pixel
 diffs", brief §9). Once committed, the **comprehensive regression gate over those
-baselines is E10-S6's scope** (this story establishes and documents the matrix;
-E10-S6 turns it into the single pre-release visual gate). When an output change is
-intentional, re-run `visual:update` in the canonical (CI) environment and commit
-the new baselines with an explanation — never blind-overwrite.
+baselines** is the E10-S6 `Visual regression` workflow
+([`visual.yml`](../../.github/workflows/visual.yml)) — this story establishes and
+documents the matrix, E10-S6 turns it into the single pre-release visual gate (see
+[visual-regression.md](visual-regression.md#the-comprehensive-gate-e10-s6)). When
+an output change is intentional, re-run `visual:update` in the canonical (CI)
+environment and commit the new baselines with an explanation — never
+blind-overwrite.
 
 ## Why functional e2e stays chromium-only
 

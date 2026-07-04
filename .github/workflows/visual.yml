@@ -1,0 +1,104 @@
+# Comprehensive visual-regression gate (E10-S6).
+#
+# The one gate that diffs every renderer golden — screen, print, zoom and RTL, on
+# all three engines (Blink/Gecko/WebKit) — against the COMMITTED canonical
+# baselines, and proves the sweep is stable over repeated runs. This is the
+# release gate the story asks for ("one comprehensive visual gate before
+# release"); it sits on top of, and is complementary to, the E10-S5
+# `cross-browser.yml` job, which SEEDS the `-linux.png` baselines and uploads them
+# for a maintainer to commit. The goldens live in
+# apps/visual-e2e/e2e/*.visual.spec.ts; the completeness contract is
+# tools/check-visual-baselines.mjs. See docs/testing/visual-regression.md and
+# docs/adr/0025-comprehensive-visual-gate.md.
+#
+# Self-arming bootstrap (canonical baselines are Linux-only, so they can only be
+# produced in CI, and none are committed on day one):
+#   - `bootstrap` — no baselines committed yet: the gate is ARMED BUT UNSEEDED and
+#     stays green (there is nothing to regress against). Commit the `-linux.png`
+#     set from the `cross-browser-visual` artifact to activate it.
+#   - `strict` — the full set is committed: run the diff (`visual`) and the
+#     determinism pass (`visual:determinism`, --repeat-each=3). A real pixel diff
+#     or a flake fails the build.
+#   - a *partial* set (some committed, some missing, or an orphan) fails the detect
+#     step outright — that is a human error to fix, not a state to gate through.
+#
+# Like release.yml / perf.yml / security.yml / a11y.yml / cross-browser.yml /
+# storybook.yml this is a thin, self-contained slice; the broader unified
+# `nx affected` pipeline remains E0-S3's scope.
+name: Visual regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual-gate:
+    name: Visual gate (screen + print + zoom + RTL, all engines)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # All three engines are needed for the matrix (Chrome/Edge collapse onto the
+      # single Blink `chromium`); `--with-deps` pulls the Linux system libraries.
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      # Classify the committed baseline set. Emits `mode=bootstrap|strict` (exit 0)
+      # or fails on a partial/orphaned set. Drives the two conditional steps below.
+      - name: Detect baseline state
+        id: detect
+        run: node tools/check-visual-baselines.mjs --mode=detect
+
+      # Bootstrap: nothing seeded yet. Announce that the gate is armed but idle so
+      # the green check is not mistaken for real coverage.
+      - name: Gate armed but unseeded
+        if: steps.detect.outputs.mode == 'bootstrap'
+        run: |
+          echo "::notice title=Visual gate unseeded::No canonical -linux.png baselines are committed yet. \
+          Commit the set from the cross-browser-visual artifact to activate the regression gate."
+
+      # Strict: the full set is committed. Re-assert completeness, then diff every
+      # golden against its baseline and repeat the whole sweep 3x for determinism.
+      # `--skip-nx-cache` prevents a stale cached run from masking a regression.
+      - name: Verify baseline completeness
+        if: steps.detect.outputs.mode == 'strict'
+        run: node tools/check-visual-baselines.mjs
+
+      - name: Regression gate (diff against committed baselines)
+        if: steps.detect.outputs.mode == 'strict'
+        run: pnpm nx run visual-e2e:visual --skip-nx-cache
+
+      - name: Determinism (re-render every golden 3x per engine)
+        if: steps.detect.outputs.mode == 'strict'
+        run: pnpm nx run visual-e2e:visual:determinism --skip-nx-cache
+
+      # On any failure, keep the diff/actual images and the HTML report so a real
+      # regression is inspectable without re-running locally.
+      - name: Upload diff report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-report
+          path: |
+            dist/.playwright/apps/visual-e2e/report
+            dist/.playwright/apps/visual-e2e/test-output
+          if-no-files-found: warn

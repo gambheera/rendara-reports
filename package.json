@@ -17,6 +17,8 @@
     "e2e": "nx run-many -t e2e",
     "visual": "nx run visual-e2e:visual",
     "visual:update": "nx run visual-e2e:visual:update",
+    "visual:determinism": "nx run visual-e2e:visual:determinism",
+    "visual:verify-baselines": "node tools/check-visual-baselines.mjs",
     "storybook:build": "nx run-many -t build-storybook",
     "storybook:compose": "storybook dev -p 4500 --no-open -c .storybook",
     "format": "prettier --write .",
