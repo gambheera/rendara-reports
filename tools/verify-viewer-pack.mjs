@@ -23,7 +23,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -94,10 +94,36 @@ const has = (pattern) => entries.some((p) => pattern.test(p));
 
 // Inspect the emitted (APF) package.json that ng-packagr generated.
 const pkg = JSON.parse(
-  run(['pkg', 'get', 'name', 'module', 'typings', 'exports', 'dependencies', 'peerDependencies']),
+  run([
+    'pkg',
+    'get',
+    'name',
+    'version',
+    'module',
+    'typings',
+    'exports',
+    'dependencies',
+    'peerDependencies',
+    'repository',
+  ]),
 );
 
 check(report.name === '@rendara/report-viewer', `Unexpected package name: ${report.name}`);
+
+// Release integrity (E10-S7): the dist version must be the source lib's version
+// (what `changeset version` wrote), and the repository metadata npm provenance
+// needs must survive ng-packagr's package.json emission.
+const srcPkg = JSON.parse(
+  readFileSync(join(workspaceRoot, 'libs', 'report-viewer', 'package.json'), 'utf8'),
+);
+check(
+  pkg.version === srcPkg.version,
+  `Dist version "${pkg.version}" does not match libs/report-viewer "${srcPkg.version}" (stale build?)`,
+);
+check(
+  typeof pkg.repository?.url === 'string' && pkg.repository.url.length > 0,
+  'Emitted package.json has no "repository.url" (required for npm provenance)',
+);
 check(has(/^package\.json$/), 'Tarball is missing package.json');
 check(has(/^fesm2022\/.*\.mjs$/), 'Tarball is missing the FESM2022 bundle (APF)');
 

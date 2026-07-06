@@ -1,6 +1,6 @@
 {
   "name": "@rendara/report-renderer",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "The shared Angular renderer for Rendara Reports (template+data → paginated DOM). Bundled into @rendara/report-viewer.",
   "license": "MIT",
   "private": true,

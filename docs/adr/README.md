@@ -47,6 +47,7 @@ have the context behind the code.
 | [0023](0023-security-posture-and-csp.md)              | Security: output escaping + image-URL allow-listing (proven by XSS fixtures), an enforced no-`eval` source-scan gate, CSP guidance, and a `--prod` audit gate with a documented Angular-advisory triage | Accepted | E10-S4 |
 | [0024](0024-cross-browser-visual-matrix.md)           | Cross-browser fidelity: a three-engine (Blink/Gecko/WebKit) visual matrix over the screen + print goldens, per-engine baselines, CI seed job (regression gate deferred to E10-S6) | Accepted | E10-S5 |
 | [0025](0025-comprehensive-visual-gate.md)             | Comprehensive visual gate: committed-baseline diff + `--repeat-each` determinism pass + a spec-derived completeness guard, self-arming over the seeding bootstrap | Accepted | E10-S6 |
+| [0026](0026-release-publish-pipeline.md)              | v1.0.0 publish pipeline: CI `npm publish` of the verified dists + release tags (not `changeset publish`), idempotent + provenance, post-publish registry clean-room | Accepted | E10-S7 |
 
 > **Numbering note:** ADRs 0001–0004 were written first, during E0-S5…S8, each
 > recording one Epic 0 tooling decision. The foundational stack/architecture ADR

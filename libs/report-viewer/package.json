@@ -1,10 +1,19 @@
 {
   "name": "@rendara/report-viewer",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Embeddable Angular report viewer for Rendara Reports (renderer + toolbar + public API).",
   "license": "MIT",
   "private": false,
   "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gambheera/rendara-reports.git",
+    "directory": "libs/report-viewer"
+  },
+  "homepage": "https://github.com/gambheera/rendara-reports#readme",
+  "bugs": {
+    "url": "https://github.com/gambheera/rendara-reports/issues"
+  },
   "publishConfig": {
     "access": "public"
   },

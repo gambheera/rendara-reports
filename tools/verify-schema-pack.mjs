@@ -22,7 +22,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,10 +51,37 @@ const entries = report.files.map((f) => f.path.replace(/\\/g, '/'));
 const has = (pattern) => entries.some((p) => pattern.test(p));
 
 const pkg = JSON.parse(
-  run(['pkg', 'get', 'name', 'main', 'module', 'types', 'exports', 'dependencies', 'scripts']),
+  run([
+    'pkg',
+    'get',
+    'name',
+    'version',
+    'main',
+    'module',
+    'types',
+    'exports',
+    'dependencies',
+    'scripts',
+    'repository',
+  ]),
 );
 
 check(report.name === '@rendara/report-schema', `Unexpected package name: ${report.name}`);
+
+// Release integrity (E10-S7): the dist version must be the source lib's version
+// (what `changeset version` wrote), and the repository metadata npm provenance
+// needs must survive into the published package.json.
+const srcPkg = JSON.parse(
+  readFileSync(join(workspaceRoot, 'libs', 'report-schema', 'package.json'), 'utf8'),
+);
+check(
+  pkg.version === srcPkg.version,
+  `Dist version "${pkg.version}" does not match libs/report-schema "${srcPkg.version}" (stale build?)`,
+);
+check(
+  typeof pkg.repository?.url === 'string' && pkg.repository.url.length > 0,
+  'Emitted package.json has no "repository.url" (required for npm provenance)',
+);
 check(has(/^package\.json$/), 'Tarball is missing package.json');
 check(has(/^index\.cjs$/), 'Tarball is missing the CommonJS entry (index.cjs)');
 check(has(/^fesm2022\/.*\.mjs$/), 'Tarball is missing the ESM bundle (fesm2022)');

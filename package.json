@@ -34,7 +34,9 @@
     "changeset": "changeset",
     "release:status": "changeset status --verbose",
     "release:version": "changeset version",
-    "release:dry-run": "pnpm -r publish --dry-run --no-git-checks",
+    "release:dry-run": "node tools/publish-packages.mjs --dry-run",
+    "release:publish": "node tools/publish-packages.mjs",
+    "smoke:published": "node tools/clean-room-smoke.mjs --from-registry",
     "prepare": "husky"
   },
   "dependencies": {

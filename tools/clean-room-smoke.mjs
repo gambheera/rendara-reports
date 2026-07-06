@@ -27,6 +27,15 @@
  * `bundle`) or directly with `node tools/clean-room-smoke.mjs`. Needs network
  * (registry) and a Playwright Chromium (`pnpm exec playwright install chromium`).
  * Exits non-zero with a readable message on the first failed check. See ADR 0019.
+ *
+ * `--from-registry[=x.y.z]` (E10-S7, `pnpm smoke:published`): instead of packing
+ * the local dist, installs `@rendara/report-viewer` from the **npm registry** —
+ * the released-product QA bar: "clean-room install of the *published* packages
+ * renders a report". The version defaults to `libs/report-viewer/package.json`;
+ * the script waits (bounded) for the registry to serve that version, so the
+ * publish workflow can run it right after `npm publish`. Registry mode also
+ * installs the published `@rendara/report-schema` and validates a golden
+ * fixture through it in plain Node, covering both published packages.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -36,9 +45,11 @@ import {
   existsSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -55,7 +66,19 @@ const die = (message) => {
   process.exit(1);
 };
 
-if (!existsSync(join(viewerDist, 'package.json'))) {
+// `--from-registry[=x.y.z]` switches the install source from the local packed
+// dist to the npm registry (the published-packages QA gate, E10-S7). Without an
+// explicit version, test what the source tree says was released.
+const registryArg = process.argv.find((a) => a.startsWith('--from-registry'));
+const fromRegistry = registryArg != null;
+const readLibVersion = (lib) =>
+  JSON.parse(readFileSync(join(workspaceRoot, 'libs', lib, 'package.json'), 'utf8')).version;
+const viewerVersion = fromRegistry
+  ? (registryArg.split('=')[1] ?? readLibVersion('report-viewer'))
+  : undefined;
+const schemaVersion = fromRegistry ? readLibVersion('report-schema') : undefined;
+
+if (!fromRegistry && !existsSync(join(viewerDist, 'package.json'))) {
   die(
     `No bundled build at ${viewerDist}. Run \`nx run report-viewer:bundle\` first ` +
       '(or use `nx run report-viewer:clean-room`, which depends on it).',
@@ -101,24 +124,82 @@ function serveStatic(rootDir) {
   return server;
 }
 
+/** Wait (bounded) until the registry serves name@version — right after a publish
+ *  the version can take a little while to become installable. */
+async function waitForRegistry(name, version, attempts = 20, delayMs = 15000) {
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      if (runCapture('npm', ['view', `${name}@${version}`, 'version']).trim() === version) return;
+    } catch {
+      // E404 (not yet visible) or transient network failure — retry below.
+    }
+    if (i === attempts) die(`${name}@${version} did not appear on the registry in time`);
+    console.log(
+      `clean-room: ${name}@${version} not on the registry yet — retrying (${i}/${attempts}) …`,
+    );
+    await new Promise((r) => setTimeout(r, delayMs));
+  }
+}
+
 let browser;
 let server;
 try {
-  // 1. Pack the built package into the clean room as a stable `report-viewer.tgz`
-  //    (the `file:` dependency the fixture's package.json declares).
-  console.log('clean-room: packing @rendara/report-viewer …');
-  runCapture('npm', ['pack', viewerDist, '--pack-destination', appDir], workspaceRoot);
-  const packed = readdirSync(appDir).find((f) => f.endsWith('.tgz'));
-  if (!packed) die('npm pack produced no tarball');
-  renameSync(join(appDir, packed), join(appDir, 'report-viewer.tgz'));
+  if (fromRegistry) {
+    // 1a. Registry mode (E10-S7): point the fixture at the PUBLISHED package
+    //     instead of the `file:` tarball, waiting for the registry to serve it.
+    console.log(`clean-room: installing @rendara/report-viewer@${viewerVersion} from npm …`);
+    await waitForRegistry('@rendara/report-viewer', viewerVersion);
+    await waitForRegistry('@rendara/report-schema', schemaVersion);
+    cpSync(fixtureDir, appDir, { recursive: true });
+    runCapture(
+      'npm',
+      ['pkg', 'set', `dependencies.@rendara/report-viewer=${viewerVersion}`],
+      appDir,
+    );
+  } else {
+    // 1b. Pack the built package into the clean room as a stable `report-viewer.tgz`
+    //     (the `file:` dependency the fixture's package.json declares).
+    console.log('clean-room: packing @rendara/report-viewer …');
+    runCapture('npm', ['pack', viewerDist, '--pack-destination', appDir], workspaceRoot);
+    const packed = readdirSync(appDir).find((f) => f.endsWith('.tgz'));
+    if (!packed) die('npm pack produced no tarball');
+    renameSync(join(appDir, packed), join(appDir, 'report-viewer.tgz'));
 
-  // 2. Copy the fixture app beside the tarball (merges into appDir).
-  cpSync(fixtureDir, appDir, { recursive: true });
+    // 2. Copy the fixture app beside the tarball (merges into appDir).
+    cpSync(fixtureDir, appDir, { recursive: true });
+  }
 
-  // 3. Install: fresh Angular from the registry + the local tarball, exactly as a
-  //    host's `npm i` would (peer Angular satisfied, engine/renderer/schema bundled in).
+  // 3. Install: fresh Angular from the registry + the viewer (local tarball or
+  //    published version), exactly as a host's `npm i` would (peer Angular
+  //    satisfied, engine/renderer/schema bundled in).
   console.log(`clean-room: npm install in ${appDir} …`);
   runInherit('npm', ['install', '--no-audit', '--no-fund'], appDir);
+
+  if (fromRegistry) {
+    // Published-schema smoke: install @rendara/report-schema from the registry
+    // too and validate a golden through it in plain Node (CJS require) — the
+    // published-packages QA gate covers both packages.
+    console.log(
+      `clean-room: validating a golden via published @rendara/report-schema@${schemaVersion} …`,
+    );
+    runInherit(
+      'npm',
+      ['install', `@rendara/report-schema@${schemaVersion}`, '--no-audit', '--no-fund'],
+      appDir,
+    );
+    writeFileSync(
+      join(appDir, 'schema-smoke.cjs'),
+      [
+        "const s = require('@rendara/report-schema');",
+        "const golden = s.GOLDEN_FIXTURES.find((f) => f.name === 'invoice') ?? s.GOLDEN_FIXTURES[0];",
+        'const r = s.validate(golden.template);',
+        'if (!r.ok) { console.error(JSON.stringify(r.errors, null, 2)); process.exit(1); }',
+        "console.log('clean-room: published schema validated golden \"' + golden.name + '\" OK');",
+        '',
+      ].join('\n'),
+    );
+    runInherit('node', ['schema-smoke.cjs'], appDir);
+  }
 
   // 4. Production AOT build — the Angular Linker runs on the installed package.
   console.log('clean-room: ng build (production AOT) …');
@@ -176,11 +257,17 @@ try {
     process.exit(1);
   }
 
-  const pkg = JSON.parse(runCapture('npm', ['pkg', 'get', 'version'], viewerDist).trim());
+  const version = fromRegistry
+    ? viewerVersion
+    : JSON.parse(runCapture('npm', ['pkg', 'get', 'version'], viewerDist).trim());
+  const source = fromRegistry ? 'the npm registry (published package)' : 'a packed tarball';
   console.log(
-    `clean-room smoke test OK — @rendara/report-viewer@${pkg} installed from a packed ` +
-      'tarball into a fresh external Angular app, AOT-built, and rendered the report ' +
-      '(title, bound customer, currency totals, Page 1 of N) with no runtime error.',
+    `clean-room smoke test OK — @rendara/report-viewer@${version} installed from ` +
+      `${source} into a fresh external Angular app, AOT-built, and rendered the report ` +
+      '(title, bound customer, currency totals, Page 1 of N) with no runtime error.' +
+      (fromRegistry
+        ? ` Published @rendara/report-schema@${schemaVersion} validated a golden in plain Node.`
+        : ''),
   );
 } finally {
   if (browser) await browser.close().catch(() => undefined);
