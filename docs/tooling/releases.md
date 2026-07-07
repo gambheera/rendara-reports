@@ -66,30 +66,86 @@ pnpm release:publish    # the real thing (normally run by CI on main, not by han
 pnpm smoke:published    # clean-room install of the PUBLISHED packages from npmjs
 ```
 
-1. **Release PR:** run `pnpm release:version` and commit the result — it
-   deletes the consumed changeset files and updates each package's `version`
-   and `CHANGELOG.md`. Every PR (including this one) runs `release:dry-run`
-   plus the package-level gates below in CI.
-2. **Merge to `main`:** the `publish` job in
-   [`release.yml`](../../.github/workflows/release.yml) re-runs every gate,
-   then `tools/publish-packages.mjs` publishes the **dist** artifacts to npm
-   (`--access public`, with provenance), creates + pushes the release git tags
-   (`@rendara/report-schema@x.y.z`, `@rendara/report-viewer@x.y.z`), and
-   finishes with a **registry clean-room smoke**: a fresh external Angular app
-   installs the just-published viewer from npmjs, AOT-builds, and renders a
-   report in headless Chromium; the published schema validates a golden in
-   plain Node.
+### Step-by-step runbook (do these in order)
 
-The publish script is **idempotent**: versions already on the registry are
-skipped, so a re-run of the workflow (or a merge with no version change) is a
-green no-op. It refuses to publish if any changeset is unconsumed or a
-CHANGELOG's newest entry doesn't match its package version.
+Publishing is **triggered by a push to `main`** — there is no "publish" command you
+run by hand. You cut a release by getting a version-bump commit onto `main`; CI does
+the rest. `release:publish` exists only for CI/emergency local use.
 
-**One-time setup to arm publishing:** create the `@rendara` scope on
-npmjs.com and add an automation token with publish rights as the `NPM_TOKEN`
-repository secret. Until the secret exists, the publish job skips itself and
-stays green. (Publishing from a private repo? Set `RENDARA_NO_PROVENANCE=1` —
-npm provenance requires a public repo.)
+```bash
+# 0. Pre-req (one-time): NPM_TOKEN secret is armed — see "Arming publishing" below.
+
+# 1. Branch off main and consume the changesets into a version bump.
+git checkout main && git pull
+git checkout -b chore/release-vX.Y.Z
+pnpm release:status          # preview the pending bumps + CHANGELOG (non-destructive)
+pnpm release:version         # delete consumed changesets, bump versions, write CHANGELOGs
+pnpm release:dry-run         # local proof: readiness + pack gates + `npm publish --dry-run`
+
+# 2. Commit the release and open the PR (CI re-runs every gate).
+git add -A
+git commit -F <msgfile>      # e.g. "chore(release): vX.Y.Z" (use -F for multi-line bodies)
+git push -u origin HEAD
+# open the PR; wait for all gates green.
+
+# 3. Land it on main. main must be a clean fast-forward / conflict-free merge
+#    (see "Stacked story branches" — sync main first if it has diverged).
+git push origin HEAD:main        # or merge the PR in the GitHub UI
+
+# 4. CI publishes automatically. The `publish` job in release.yml runs ONLY on
+#    push to main: re-runs every gate, then tools/publish-packages.mjs publishes the
+#    dist artifacts (--access public, provenance), pushes tags
+#    @rendara/report-schema@X.Y.Z + @rendara/report-viewer@X.Y.Z, and finishes with a
+#    registry clean-room smoke of the just-published packages.
+
+# 5. Verify.
+npm view @rendara/report-viewer version   # → X.Y.Z
+npm view @rendara/report-schema version   # → X.Y.Z
+git fetch origin --tags                    # release tags present
+```
+
+**If the publish job fails** (bad token, registry hiccup) after the gates passed,
+fix the cause and **re-run only the failed job** — the cached gates don't re-run:
+
+- GitHub UI: **Actions → the Release run → "Re-run failed jobs"**.
+- REST: `POST /repos/gambheera/rendara-reports/actions/runs/<run_id>/rerun-failed-jobs`.
+
+The publish script is **idempotent**: versions already on the registry are skipped,
+so re-running the workflow (or a merge with no version change) is a green no-op. It
+refuses to publish if any changeset is unconsumed or a CHANGELOG's newest entry
+doesn't match its package version. A green publish job with **nothing published**
+means `NPM_TOKEN` was empty — the job guards every publish step behind
+`have == 'true'`; check the "Detect NPM_TOKEN" step's `env: NPM_TOKEN:` (`***` =
+present, blank = missing).
+
+### Arming publishing (one-time / on token rotation)
+
+Create the `@rendara` **organization** on npmjs.com, then add a publish-capable
+token as the `NPM_TOKEN` repository secret. Until the secret exists, the publish
+job skips itself and stays green.
+
+**The token must be able to publish without an interactive OTP.** On accounts that
+only offer **granular** access tokens (no classic "Automation" option), a granular
+token gets the required **2FA-bypass** flag *only when it is created while account
+2FA is enabled* — npm prompts for the OTP at creation, and that stamps the bypass.
+So mint it in this order:
+
+1. Account → **Two-Factor Authentication**: make sure 2FA is **ON**.
+2. **Access Tokens → Generate New Token** (granular) → **Read and write** on
+   Packages and scopes → scope it to the **`@rendara`** org (or all packages) →
+   Generate (enter the OTP when prompted).
+3. Put the value in the `NPM_TOKEN` secret (GitHub → repo **Settings → Secrets and
+   variables → Actions**).
+
+Symptoms of the wrong credential in the publish log: `E403 "may not perform that
+action"` = token lacks scope access; `EOTP` = token isn't 2FA-bypass (2FA on);
+`E403 "Two-factor authentication or granular access token with bypass 2fa enabled
+is required"` = 2FA off with a non-bypass token. The fix for the latter two is a
+granular token minted per the steps above (classic Automation tokens also work
+where available).
+
+(Publishing from a private repo? Set `RENDARA_NO_PROVENANCE=1` — npm provenance
+requires a public repo.)
 
 `@rendara/report-viewer` ships a **seeded** [`CHANGELOG.md`](../../libs/report-viewer/CHANGELOG.md)
 (E9-S6): it is headed by the `# @rendara/report-viewer` line Changesets prepends
