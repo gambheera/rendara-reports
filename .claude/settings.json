@@ -1,6 +1,5 @@
 {
   "permissions": {
-    "defaultMode": "bypassPermissions",
     "allow": [
       "WebSearch",
       "WebFetch(domain:github.com)",
@@ -27,10 +26,46 @@
       "Bash(echo \"===== template .vscode/extensions.json =====\"; cat /c/Source_Codes/_rendara_nx_tmp/rendara/.vscode/extensions.json 2>&1 *)",
       "Bash(echo \"=== exit: $? ===\")",
       "Bash(pnpm exec *)",
-      "Bash(echo \"lint exit: $?\")"
+      "Bash(echo \"lint exit: $?\")",
+      "Bash(python -)",
+      "Bash(git --no-pager diff .claude/settings.json)",
+      "Bash(awk '{print $2}')",
+      "Bash(pnpm render-fixtures:generate)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const t=JSON.parse\\(d\\).targets||{};console.log\\(Object.keys\\(t\\).join\\(', '\\)\\)}\\)\")",
+      "Bash(cat > *)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>console.log\\(Object.keys\\(JSON.parse\\(d\\).targets||{}\\).join\\(', '\\)\\)\\)\")",
+      "Bash(pnpm visual *)",
+      "PowerShell(npx nx test designer)",
+      "PowerShell(npx nx e2e designer-e2e 2>&1)",
+      "PowerShell(npx nx test designer --skip-nx-cache 2>&1)",
+      "Skill(run)",
+      "Skill(run:*)",
+      "Bash(node /c/tmp/static-server.js __TRACKED_VAR__/dist/apps/designer/browser 4319)",
+      "Bash(node -e \"console.log\\(require.resolve\\('playwright'\\)\\)\")",
+      "Bash(node -e \"console.log\\(require.resolve\\('playwright-core'\\)\\)\")",
+      "Bash(sed -i \"s|require\\('C:/Source_Codes/Rendara5/node_modules/playwright-core'\\)|require\\('C:/Source_Codes/Rendara5/node_modules/.pnpm/playwright-core@1.61.0/node_modules/playwright-core'\\)|\" /c/tmp/shot.js)",
+      "Bash(node /c/tmp/shot.js)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:4319/)",
+      "Bash(node -e \"console.log\\('cdk version:', require\\('./node_modules/@angular/cdk/package.json'\\).version\\)\")",
+      "PowerShell(npx nx run-many -t lint --projects=designer,designer-e2e 2>&1)",
+      "Bash(python -c 'import json,glob,sys *)",
+      "Bash(tee c:/tmp/designer-static.log)",
+      "Bash(break)",
+      "Bash(sed 's/\\\\x1b\\\\[[0-9;]*m//g' c:/tmp/designer-static.log)",
+      "Bash(xargs grep -l \"binding\\\\|Binding\")",
+      "PowerShell(npx nx test designer --- src/app/state/template-io.spec.ts 2>&1)",
+      "Bash(node -e \"const p=require.resolve\\('@angular/core/testing'\\); console.log\\(p\\)\")",
+      "Bash(xargs grep -ln \"flushEffects\\\\|tick\\(\\): void\")",
+      "PowerShell(npx nx test report-viewer 2>&1)",
+      "Bash(node -e \"for\\(const f of ['apps/viewer-demo/src/app/app.html','apps/viewer-demo/src/app/app.spec.ts']\\){const s=require\\('fs'\\).readFileSync\\(f\\);console.log\\(f, s.includes\\(13\\)?'HAS CR':'LF-only'\\)}\")",
+      "Bash(cat commitlint.config.*)",
+      "Bash(cat .commitlintrc*)",
+      "Bash(pnpm -v)"
     ],
+    "defaultMode": "bypassPermissions",
     "additionalDirectories": [
-      "c:\\Source_Codes\\Rendara5\\.vscode"
+      "c:\\Source_Codes\\Rendara5\\.vscode",
+      "\\tmp"
     ]
   }
 }
