@@ -3,7 +3,7 @@ import type { ElementRef } from '@angular/core';
 import { CdkDropList } from '@angular/cdk/drag-drop';
 import { DesignerStore } from '../../state/designer-store';
 import { CANVAS_DROP_LIST_ID } from '../../state/drag-create';
-import { filterFieldTree, parseSampleData } from '../../state/sample-data';
+import { displayFieldTreeRoot, filterFieldTree, parseSampleData } from '../../state/sample-data';
 import { FieldTreeNode } from './field-tree-node';
 
 /**
@@ -60,7 +60,7 @@ export class DataPanel {
   protected readonly filteredRoot = computed(() => {
     const data = this.store.sampleData();
     if (data === null) return null;
-    return filterFieldTree(data.root, this.query());
+    return filterFieldTree(displayFieldTreeRoot(data.root), this.query());
   });
 
   /** True when data is loaded but the current filter excludes every field. */

@@ -80,14 +80,8 @@ export interface PageGeometry {
  * the printable area is the page inset by each margin. All mm values are
  * converted to px once, here, so callers share one consistent coordinate space.
  */
-export function computePageGeometry(
-  page: Page,
-  dpi: number = DEFAULT_DPI
-): PageGeometry {
-  const { widthMm, heightMm } = resolvePageDimensionsMm(
-    page.size,
-    page.orientation
-  );
+export function computePageGeometry(page: Page, dpi: number = DEFAULT_DPI): PageGeometry {
+  const { widthMm, heightMm } = resolvePageDimensionsMm(page.size, page.orientation);
   const { top, right, bottom, left } = page.marginsMm;
 
   const contentWidthMm = widthMm - left - right;

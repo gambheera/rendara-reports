@@ -76,7 +76,9 @@ export type DiagnosticRole =
   | 'source'
   | 'groupBy'
   | 'groupLabel'
-  | 'groupAggregate';
+  | 'groupAggregate'
+  | 'chartCategory'
+  | 'chartValue';
 
 /**
  * Where a {@link Diagnostic} arose. Every field is optional: a table cell carries
@@ -145,10 +147,7 @@ export function expressionDiagnostic(
  * resolved cleanly to `null`/`undefined` (a missing path / empty aggregate),
  * meaning the binding's `fallback` (or blank) was substituted.
  */
-export function missingValueDiagnostic(
-  expr: string,
-  location?: DiagnosticLocation,
-): Diagnostic {
+export function missingValueDiagnostic(expr: string, location?: DiagnosticLocation): Diagnostic {
   return {
     severity: 'warning',
     code: 'missing-value',
@@ -208,9 +207,7 @@ export interface DiagnosticReport {
  * Partitions a flat diagnostic stream into the host-facing {@link DiagnosticReport}
  * (errors vs. warnings, with quick `has*` flags). Pure and order-preserving.
  */
-export function summarizeDiagnostics(
-  diagnostics: readonly Diagnostic[],
-): DiagnosticReport {
+export function summarizeDiagnostics(diagnostics: readonly Diagnostic[]): DiagnosticReport {
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity === 'warning');
   return {

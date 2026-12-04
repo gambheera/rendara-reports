@@ -51,7 +51,11 @@ export class ElementCreator {
   /** Builds the element with a fresh id + top z, adds it to the body, and selects it. */
   private create(kind: PaletteKind, frame: ReturnType<typeof frameForDrop>): string {
     const id = `el_${crypto.randomUUID()}`;
-    const element = createDefaultElement(kind, id, frame, this.nextZ());
+    const base = createDefaultElement(kind, id, frame, this.nextZ());
+    const element =
+      base.type === 'dataTable' && this.store.sampleData()?.root.kind === 'array'
+        ? { ...base, source: { arrayExpr: '$' } }
+        : base;
     this.store.addElement(element);
     this.store.selectOne(id);
     return id;

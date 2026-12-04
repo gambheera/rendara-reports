@@ -1,13 +1,21 @@
 import type {
+  AlignmentStyle,
+  BorderSide,
+  BorderStyle,
   ElementStyle,
   FontSpec,
+  FontStyle,
   FontWeight,
   Frame,
+  HorizontalAlign,
   ImageFit,
   LineStyle,
+  PaddingMm,
   StrokeStyle,
   TemplateElement,
+  TextElement,
   TextFont,
+  VerticalAlign,
 } from '@rendara/report-schema';
 
 /**
@@ -244,3 +252,526 @@ const DEFAULT_STROKE_WIDTH_MM = 0.2;
 const DEFAULT_STROKE_STYLE: LineStyle = 'solid';
 /** The fill colour offered when a shape's fill is first enabled (white interior). */
 export const DEFAULT_FILL_COLOR = '#FFFFFF';
+
+// ---------------------------------------------------------------------------
+// Rich Text Typography, Alignment & Box Appearance Helpers
+// ---------------------------------------------------------------------------
+
+/** A grouped category of font families offered in the Designer's Font family picker. */
+export interface FontFamilyGroup {
+  readonly label: string;
+  readonly families: readonly string[];
+}
+
+/** Expanded font library grouped by category (sans-serif, serif, monospace). */
+export const FONT_FAMILY_GROUPS: readonly FontFamilyGroup[] = [
+  {
+    label: 'Sans-serif',
+    families: [
+      'Inter',
+      'Roboto',
+      'Open Sans',
+      'Lato',
+      'Montserrat',
+      'Poppins',
+      'DM Sans',
+      'Segoe UI',
+      'Arial',
+      'Helvetica',
+      'Verdana',
+      'Tahoma',
+      'Trebuchet MS',
+    ],
+  },
+  {
+    label: 'Serif',
+    families: [
+      'Merriweather',
+      'Playfair Display',
+      'Lora',
+      'Georgia',
+      'Times New Roman',
+      'Palatino Linotype',
+    ],
+  },
+  {
+    label: 'Monospace',
+    families: ['JetBrains Mono', 'Fira Code', 'Source Code Pro', 'Consolas', 'Courier New'],
+  },
+];
+
+/** Flat set of all built-in font families, for checking if a document default needs prepending. */
+export const ALL_FONT_FAMILIES: readonly string[] = FONT_FAMILY_GROUPS.flatMap((g) => g.families);
+
+/** Semantic typography preset identifiers for one-click report text styling. */
+export type TextTypeId =
+  | 'title'
+  | 'h1'
+  | 'h2'
+  | 'subheading'
+  | 'paragraph'
+  | 'caption'
+  | 'quote'
+  | 'code';
+
+/** Definition of one typography preset in the Text type dropdown. */
+export interface TextTypePreset {
+  readonly id: TextTypeId;
+  readonly label: string;
+  readonly sizePt: number;
+  readonly weight: FontWeight;
+  readonly fontStyle: FontStyle;
+  readonly color: string;
+  readonly family?: string;
+  /** Minimum height (mm) ensured when applying the preset so larger headings never clip. */
+  readonly minHeightMm: number;
+}
+
+/** Default report text colour (`--rdr-text-color` in the shared renderer). */
+export const DEFAULT_TEXT_COLOR = '#111827';
+
+/** Subtle default background fill when enabling box fill on a text element. */
+export const DEFAULT_TEXT_FILL_COLOR = '#EEF2FF';
+
+/** Default border colour and width when enabling a text box border. */
+export const DEFAULT_TEXT_BORDER_COLOR = '#CBD5E1';
+export const DEFAULT_TEXT_BORDER_WIDTH_MM = 0.3;
+
+/** Curated semantic typography presets (Title, Headings, Paragraph, Caption, Quote, Code). */
+export const TEXT_TYPE_PRESETS: readonly TextTypePreset[] = [
+  {
+    id: 'title',
+    label: 'Title (24 pt)',
+    sizePt: 24,
+    weight: 'bold',
+    fontStyle: 'normal',
+    color: DEFAULT_TEXT_COLOR,
+    minHeightMm: 12,
+  },
+  {
+    id: 'h1',
+    label: 'Heading 1 (18 pt)',
+    sizePt: 18,
+    weight: 'bold',
+    fontStyle: 'normal',
+    color: DEFAULT_TEXT_COLOR,
+    minHeightMm: 10,
+  },
+  {
+    id: 'h2',
+    label: 'Heading 2 (14 pt)',
+    sizePt: 14,
+    weight: 600,
+    fontStyle: 'normal',
+    color: DEFAULT_TEXT_COLOR,
+    minHeightMm: 8,
+  },
+  {
+    id: 'subheading',
+    label: 'Subheading (12 pt)',
+    sizePt: 12,
+    weight: 500,
+    fontStyle: 'normal',
+    color: '#374151',
+    minHeightMm: 7,
+  },
+  {
+    id: 'paragraph',
+    label: 'Paragraph (10 pt)',
+    sizePt: 10,
+    weight: 'normal',
+    fontStyle: 'normal',
+    color: DEFAULT_TEXT_COLOR,
+    minHeightMm: 6,
+  },
+  {
+    id: 'caption',
+    label: 'Caption (8.5 pt)',
+    sizePt: 8.5,
+    weight: 'normal',
+    fontStyle: 'normal',
+    color: '#6B7280',
+    minHeightMm: 5,
+  },
+  {
+    id: 'quote',
+    label: 'Quote / Italic (10.5 pt)',
+    sizePt: 10.5,
+    weight: 'normal',
+    fontStyle: 'italic',
+    color: '#374151',
+    minHeightMm: 7,
+  },
+  {
+    id: 'code',
+    label: 'Code / Monospace (9.5 pt)',
+    sizePt: 9.5,
+    weight: 'normal',
+    fontStyle: 'normal',
+    color: DEFAULT_TEXT_COLOR,
+    family: 'JetBrains Mono',
+    minHeightMm: 6,
+  },
+];
+
+/** Normalizes equivalent CSS/schema weights (`'normal'`↔`400`, `'bold'`↔`700`) for comparison. */
+function normalizeWeightStep(weight: FontWeight | undefined): number {
+  if (weight === undefined || weight === 'normal') return 400;
+  if (weight === 'bold') return 700;
+  return weight;
+}
+
+/**
+ * Detects which {@link TextTypePreset} matches `element`'s current typography, or
+ * `'custom'` when manually customized away from the presets.
+ */
+export function detectTextType(element: TextElement, defaultFont: FontSpec): TextTypeId | 'custom' {
+  const font = element.style?.font;
+  const family = font?.family ?? defaultFont.family;
+  const sizePt = font?.sizePt ?? defaultFont.sizePt;
+  const weight = normalizeWeightStep(font?.weight);
+  const slant: FontStyle = font?.style ?? 'normal';
+  const color = (element.style?.color ?? DEFAULT_TEXT_COLOR).toUpperCase();
+
+  for (const preset of TEXT_TYPE_PRESETS) {
+    if (preset.family !== undefined && family !== preset.family) {
+      continue;
+    }
+    if (
+      preset.family === undefined &&
+      family === 'JetBrains Mono' &&
+      defaultFont.family !== 'JetBrains Mono'
+    ) {
+      continue;
+    }
+    if (
+      sizePt === preset.sizePt &&
+      weight === normalizeWeightStep(preset.weight) &&
+      slant === preset.fontStyle &&
+      color === preset.color.toUpperCase()
+    ) {
+      return preset.id;
+    }
+  }
+  return 'custom';
+}
+
+/**
+ * Applies a {@link TextTypePreset} to `element`, returning updated `{ style, frame }`.
+ * Preserves box decoration (fill/border/padding/align) and grows `frame.hMm` if it
+ * was shorter than `preset.minHeightMm` so large headings never clip vertically.
+ */
+export function applyTextTypePreset(
+  element: TextElement,
+  presetId: TextTypeId,
+  defaultFont: FontSpec,
+): { readonly style: ElementStyle; readonly frame: Frame } | null {
+  const preset = TEXT_TYPE_PRESETS.find((p) => p.id === presetId);
+  if (!preset) {
+    return null;
+  }
+  const currentFamily = element.style?.font?.family;
+  const nextFamily =
+    preset.family ?? (currentFamily === 'JetBrains Mono' ? defaultFont.family : currentFamily);
+  const nextFont: TextFont = {
+    ...(nextFamily !== undefined ? { family: nextFamily } : {}),
+    sizePt: preset.sizePt,
+    weight: preset.weight,
+    style: preset.fontStyle,
+  };
+  const style: ElementStyle = {
+    ...element.style,
+    font: nextFont,
+    color: preset.color,
+  };
+  const hMm = element.frame.hMm === null ? null : Math.max(element.frame.hMm, preset.minHeightMm);
+  const frame: Frame = { ...element.frame, hMm };
+  return { style, frame };
+}
+
+/** Font weight tier options offered in the Weight dropdown. */
+export interface FontWeightOption {
+  readonly value: string;
+  readonly weight: FontWeight;
+  readonly label: string;
+}
+
+export const FONT_WEIGHT_OPTIONS: readonly FontWeightOption[] = [
+  { value: '300', weight: 300, label: 'Light (300)' },
+  { value: 'normal', weight: 'normal', label: 'Regular (400)' },
+  { value: '500', weight: 500, label: 'Medium (500)' },
+  { value: '600', weight: 600, label: 'Semibold (600)' },
+  { value: 'bold', weight: 'bold', label: 'Bold (700)' },
+  { value: '800', weight: 800, label: 'Extra Bold (800)' },
+];
+
+/** Maps an element's `font.weight` to the matching {@link FONT_WEIGHT_OPTIONS} value. */
+export function effectiveFontWeightValue(style: ElementStyle | undefined): string {
+  const step = normalizeWeightStep(style?.font?.weight);
+  if (step <= 300) return '300';
+  if (step === 400) return 'normal';
+  if (step === 500) return '500';
+  if (step === 600) return '600';
+  if (step === 700) return 'bold';
+  return '800';
+}
+
+/** Converts a {@link FONT_WEIGHT_OPTIONS} select value back to a schema {@link FontWeight}. */
+export function optionValueToFontWeight(value: string): FontWeight {
+  const match = FONT_WEIGHT_OPTIONS.find((opt) => opt.value === value);
+  return match ? match.weight : 'normal';
+}
+
+/** True when `style.font.style` is `'italic'`. */
+export function isItalicFont(style: ElementStyle | undefined): boolean {
+  return style?.font?.style === 'italic';
+}
+
+/** Sets `style.font.style` to `'italic'` or `'normal'`, preserving all other font/style fields. */
+export function setTextItalic(style: ElementStyle | undefined, italic: boolean): ElementStyle {
+  return setTextFont(style, { style: italic ? 'italic' : 'normal' });
+}
+
+/** Quick-pick report colour swatches for text foreground colour. */
+export interface ColorSwatch {
+  readonly color: string;
+  readonly label: string;
+}
+
+export const TEXT_COLOR_SWATCHES: readonly ColorSwatch[] = [
+  { color: '#111827', label: 'Ink' },
+  { color: '#374151', label: 'Slate' },
+  { color: '#6B7280', label: 'Muted' },
+  { color: '#4F46E5', label: 'Indigo' },
+  { color: '#0284C7', label: 'Sky' },
+  { color: '#16A34A', label: 'Emerald' },
+  { color: '#D97706', label: 'Amber' },
+  { color: '#DC2626', label: 'Red' },
+];
+
+/** Expands `#rgb` → `#rrggbb` or falls back to `DEFAULT_TEXT_COLOR` so `<input type="color">` is always valid. */
+function normalizeHexColor(color: string | undefined, fallback = DEFAULT_TEXT_COLOR): string {
+  if (!color) return fallback;
+  const trimmed = color.trim();
+  if (/^#[0-9A-Fa-f]{6}$/.test(trimmed)) {
+    return trimmed.toUpperCase();
+  }
+  if (/^#[0-9A-Fa-f]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+  }
+  return fallback;
+}
+
+/** Resolved foreground text colour for both `<input type="color">` (`pickerHex`) and text readout (`value`). */
+export function effectiveTextColor(style: ElementStyle | undefined): {
+  readonly value: string;
+  readonly pickerHex: string;
+} {
+  const raw = style?.color;
+  const pickerHex = normalizeHexColor(raw, DEFAULT_TEXT_COLOR);
+  return {
+    value: raw ?? DEFAULT_TEXT_COLOR,
+    pickerHex,
+  };
+}
+
+/**
+ * Sets (or clears) a text element's foreground `style.color`. Passing `undefined` or
+ * blank omits `color` so it inherits the renderer default; a non-empty string sets it.
+ */
+export function setTextColor(
+  style: ElementStyle | undefined,
+  color: string | undefined,
+): ElementStyle {
+  const trimmed = color?.trim() ?? '';
+  const next: { color?: string } & Omit<ElementStyle, 'color'> = { ...style };
+  if (trimmed === '') {
+    delete next.color;
+  } else {
+    next.color = trimmed;
+  }
+  return next;
+}
+
+/** Resolved horizontal + vertical alignment for a text element. */
+export interface EffectiveTextAlign {
+  readonly horizontal: HorizontalAlign;
+  readonly vertical: VerticalAlign;
+}
+
+export function effectiveTextAlign(style: ElementStyle | undefined): EffectiveTextAlign {
+  return {
+    horizontal: style?.align?.horizontal ?? 'left',
+    vertical: style?.align?.vertical ?? 'top',
+  };
+}
+
+export function setTextHorizontalAlign(
+  style: ElementStyle | undefined,
+  horizontal: HorizontalAlign,
+): ElementStyle {
+  const align: AlignmentStyle = { ...style?.align, horizontal };
+  return { ...style, align };
+}
+
+export function setTextVerticalAlign(
+  style: ElementStyle | undefined,
+  vertical: VerticalAlign,
+): ElementStyle {
+  const align: AlignmentStyle = { ...style?.align, vertical };
+  return { ...style, align };
+}
+
+/** Preset border placements for text boxes (section rules, callout bars, full boxes). */
+export type BorderPlacement = 'none' | 'all' | 'bottom' | 'left' | 'topBottom';
+
+export interface BorderPlacementOption {
+  readonly value: BorderPlacement;
+  readonly label: string;
+}
+
+export const BORDER_PLACEMENT_OPTIONS: readonly BorderPlacementOption[] = [
+  { value: 'none', label: 'None' },
+  { value: 'all', label: 'All sides' },
+  { value: 'bottom', label: 'Bottom rule' },
+  { value: 'left', label: 'Left accent' },
+  { value: 'topBottom', label: 'Top & bottom' },
+];
+
+export interface EffectiveTextBorder {
+  readonly placement: BorderPlacement;
+  readonly lineStyle: Exclude<LineStyle, 'none'>;
+  readonly widthMm: number;
+  readonly color: string;
+  readonly pickerHex: string;
+  readonly enabled: boolean;
+}
+
+function isActiveSide(side: BorderSide | undefined): boolean {
+  return (
+    side !== undefined &&
+    side.style !== 'none' &&
+    (side.widthMm ?? DEFAULT_TEXT_BORDER_WIDTH_MM) > 0
+  );
+}
+
+/** Reads the effective border state of a text element for the Appearance section. */
+export function effectiveTextBorder(style: ElementStyle | undefined): EffectiveTextBorder {
+  const border = style?.border;
+  const top = isActiveSide(border?.top);
+  const right = isActiveSide(border?.right);
+  const bottom = isActiveSide(border?.bottom);
+  const left = isActiveSide(border?.left);
+
+  let placement: BorderPlacement = 'none';
+  if (top && right && bottom && left) {
+    placement = 'all';
+  } else if (!top && !right && bottom && !left) {
+    placement = 'bottom';
+  } else if (!top && !right && !bottom && left) {
+    placement = 'left';
+  } else if (top && !right && bottom && !left) {
+    placement = 'topBottom';
+  } else if (top || right || bottom || left) {
+    placement = 'all';
+  }
+
+  const refSide = border?.bottom ?? border?.left ?? border?.top ?? border?.right;
+  const rawStyle = refSide?.style;
+  const lineStyle: Exclude<LineStyle, 'none'> =
+    rawStyle && rawStyle !== 'none' ? rawStyle : 'solid';
+  const widthMm =
+    refSide?.widthMm !== undefined && refSide.widthMm > 0
+      ? refSide.widthMm
+      : DEFAULT_TEXT_BORDER_WIDTH_MM;
+  const color = refSide?.color ?? DEFAULT_TEXT_BORDER_COLOR;
+
+  return {
+    placement,
+    lineStyle,
+    widthMm,
+    color,
+    pickerHex: normalizeHexColor(color, DEFAULT_TEXT_BORDER_COLOR),
+    enabled: placement !== 'none',
+  };
+}
+
+/** Updates a text element's `style.border` from a partial border configuration patch. */
+export function setTextBorder(
+  style: ElementStyle | undefined,
+  patch: Partial<{
+    readonly placement: BorderPlacement;
+    readonly lineStyle: Exclude<LineStyle, 'none'>;
+    readonly widthMm: number;
+    readonly color: string;
+  }>,
+): ElementStyle | null {
+  const current = effectiveTextBorder(style);
+  const placement = patch.placement ?? current.placement;
+  const lineStyle = patch.lineStyle ?? current.lineStyle;
+  const widthMm = patch.widthMm !== undefined ? patchStrokeWidth(patch.widthMm) : current.widthMm;
+  if (widthMm === null || widthMm <= 0) {
+    return null;
+  }
+  const color = (patch.color ?? current.color).trim() || DEFAULT_TEXT_BORDER_COLOR;
+
+  const next: { border?: BorderStyle } & Omit<ElementStyle, 'border'> = { ...style };
+  if (placement === 'none') {
+    delete next.border;
+    return next;
+  }
+
+  const side: BorderSide = { widthMm, style: lineStyle, color };
+  switch (placement) {
+    case 'all':
+      next.border = { top: side, right: side, bottom: side, left: side };
+      break;
+    case 'bottom':
+      next.border = { bottom: side };
+      break;
+    case 'left':
+      next.border = { left: side };
+      break;
+    case 'topBottom':
+      next.border = { top: side, bottom: side };
+      break;
+  }
+  return next;
+}
+
+export type PaddingSide = 'top' | 'right' | 'bottom' | 'left';
+
+/** Resolved inner padding (mm) for all 4 sides of a text box (`0` where unset). */
+export function effectivePadding(style: ElementStyle | undefined): Required<PaddingMm> {
+  const p = style?.padding;
+  return {
+    top: p?.top ?? 0,
+    right: p?.right ?? 0,
+    bottom: p?.bottom ?? 0,
+    left: p?.left ?? 0,
+  };
+}
+
+/**
+ * Sets one side of `style.padding` (rounded to 0.1 mm), rejecting negative/NaN
+ * values. Omits `style.padding` completely if all four sides become `0`.
+ */
+export function setTextPaddingSide(
+  style: ElementStyle | undefined,
+  side: PaddingSide,
+  valueMm: number,
+): ElementStyle | null {
+  if (!Number.isFinite(valueMm) || valueMm < 0) {
+    return null;
+  }
+  const current = effectivePadding(style);
+  const updated: Required<PaddingMm> = { ...current, [side]: roundMm(valueMm) };
+  const next: { padding?: PaddingMm } & Omit<ElementStyle, 'padding'> = { ...style };
+  if (updated.top === 0 && updated.right === 0 && updated.bottom === 0 && updated.left === 0) {
+    delete next.padding;
+    return next;
+  }
+  next.padding = updated;
+  return next;
+}

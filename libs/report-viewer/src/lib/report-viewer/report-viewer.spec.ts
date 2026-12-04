@@ -1261,6 +1261,111 @@ describe('ReportViewer (E8-S7 optional thumbnail rail)', () => {
     expect(container.querySelector('.rdr-viewer-rail')).toBeTruthy();
     expect(query<HTMLButtonElement>(container, TOGGLE).getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('minimizes the rail while keeping miniature page thumbnails visible and interactive', async () => {
+    const onPageChange = vi.fn();
+    const multiPageInvoice = {
+      invoice: {
+        ...(golden.data as { invoice: Record<string, unknown> }).invoice,
+        lineItems: Array.from({ length: 80 }, (_, i) => ({
+          description: `Item ${i + 1}`,
+          quantity: 1,
+          unitPrice: 50,
+          amount: 50,
+        })),
+      },
+    };
+    const { container, fixture } = await render(ReportViewer, {
+      inputs: {
+        template: golden.template,
+        data: multiPageInvoice,
+        config: { pageMode: 'single' },
+      },
+      on: { pageChange: onPageChange as (e: PageChangeEvent) => void },
+    });
+    await flush();
+    fixture.detectChanges();
+
+    const rail = query<HTMLElement>(container, '.rdr-viewer-rail');
+    expect(rail.classList.contains('rdr-viewer-rail--minimized')).toBe(false);
+
+    // Expanded thumbnail slot fits to 104px width.
+    const expandedSlot = query<HTMLElement>(rail, '.rdr-viewer-thumb-frame');
+    expect(expandedSlot.style.width).toBe('104px');
+
+    // Minimize the rail via its header toggle.
+    const minimizeBtn = query<HTMLButtonElement>(rail, '[aria-label="Minimize page thumbnails"]');
+    fireEvent.click(minimizeBtn);
+    fixture.detectChanges();
+
+    expect(rail.classList.contains('rdr-viewer-rail--minimized')).toBe(true);
+    expect(rail.querySelector('.rdr-viewer-rail-title')).toBeNull();
+    expect(rail.querySelector('[aria-label="Expand page thumbnails"]')).toBeTruthy();
+
+    // Every page thumbnail remains rendered at the compact 40px width and still navigates.
+    const thumbs = rail.querySelectorAll<HTMLButtonElement>('.rdr-viewer-thumb');
+    expect(thumbs.length).toBeGreaterThan(1);
+    const minimizedSlot = query<HTMLElement>(rail, '.rdr-viewer-thumb-frame');
+    expect(minimizedSlot.style.width).toBe('40px');
+
+    fireEvent.click(thumbs[1]);
+    fixture.detectChanges();
+    expect(thumbs[1].getAttribute('aria-current')).toBe('page');
+    expect(onPageChange).toHaveBeenLastCalledWith({ current: 2, total: thumbs.length });
+
+    // Expanding restores the 104px thumbnail width and header label.
+    fireEvent.click(query<HTMLButtonElement>(rail, '[aria-label="Expand page thumbnails"]'));
+    fixture.detectChanges();
+    expect(rail.classList.contains('rdr-viewer-rail--minimized')).toBe(false);
+    expect(rail.querySelector('.rdr-viewer-rail-title')?.textContent).toBe('Pages');
+    expect(query<HTMLElement>(rail, '.rdr-viewer-thumb-frame').style.width).toBe('104px');
+  });
+
+  it('seeds minimized state from config.thumbnailsMinimized, persists user toggle across data updates, and preserves it across hide/show', async () => {
+    const { container, fixture } = await renderViewer({ thumbnailsMinimized: true });
+    const rail = query<HTMLElement>(container, '.rdr-viewer-rail');
+    expect(rail.classList.contains('rdr-viewer-rail--minimized')).toBe(true);
+    expect(query<HTMLElement>(rail, '.rdr-viewer-thumb-frame').style.width).toBe('40px');
+
+    // User expands manually; re-rendering with new data keeps the user's choice.
+    fireEvent.click(query<HTMLButtonElement>(rail, '[aria-label="Expand page thumbnails"]'));
+    fixture.detectChanges();
+    expect(rail.classList.contains('rdr-viewer-rail--minimized')).toBe(false);
+
+    fixture.componentRef.setInput('data', structuredClone(golden.data));
+    await flush();
+    fixture.detectChanges();
+    expect(
+      query<HTMLElement>(container, '.rdr-viewer-rail').classList.contains(
+        'rdr-viewer-rail--minimized',
+      ),
+    ).toBe(false);
+
+    // Minimizing again, then hiding and re-showing via toolbar preserves minimized state.
+    fireEvent.click(query<HTMLButtonElement>(container, '[aria-label="Minimize page thumbnails"]'));
+    fixture.detectChanges();
+    fireEvent.click(query<HTMLButtonElement>(container, TOGGLE));
+    fixture.detectChanges();
+    expect(container.querySelector('.rdr-viewer-rail')).toBeNull();
+
+    fireEvent.click(query<HTMLButtonElement>(container, TOGGLE));
+    fixture.detectChanges();
+    expect(
+      query<HTMLElement>(container, '.rdr-viewer-rail').classList.contains(
+        'rdr-viewer-rail--minimized',
+      ),
+    ).toBe(true);
+
+    // Explicit host config change to false re-syncs.
+    fixture.componentRef.setInput('config', { thumbnailsMinimized: false });
+    await flush();
+    fixture.detectChanges();
+    expect(
+      query<HTMLElement>(container, '.rdr-viewer-rail').classList.contains(
+        'rdr-viewer-rail--minimized',
+      ),
+    ).toBe(false);
+  });
 });
 
 /**

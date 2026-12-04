@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { validateElement, type TemplateElement } from '@rendara/report-schema';
+import { validateElement, type TemplateElement, type TextElement } from '@rendara/report-schema';
 import {
+  ALL_PALETTE_KINDS,
   DEFAULT_ELEMENT_SIZES,
   PLACEHOLDER_IMAGE_SRC,
   createDefaultElement,
   frameForDefault,
   frameForDrop,
   isFieldDragData,
-  type PaletteKind,
 } from './drag-create';
+import { detectTextType } from './element-props';
 
 /** A4 portrait sheet, the default page, used as the placement bounds. */
 const A4_PORTRAIT = { widthMm: 210, heightMm: 297 };
-
-const ALL_KINDS: readonly PaletteKind[] = ['text', 'image', 'line', 'rect', 'ellipse', 'dataTable'];
+const DEFAULT_FONT = { family: 'Inter', sizePt: 10 } as const;
 
 describe('createDefaultElement', () => {
   it('produces a schema-valid element for every palette kind', () => {
-    for (const kind of ALL_KINDS) {
+    expect(ALL_PALETTE_KINDS).toHaveLength(16);
+    for (const kind of ALL_PALETTE_KINDS) {
       const size = DEFAULT_ELEMENT_SIZES[kind];
       const element = createDefaultElement(
         kind,
@@ -86,11 +87,42 @@ describe('createDefaultElement', () => {
       expect(element.columns).toHaveLength(2);
     }
   });
+
+  it('builds rich Typography & Document text presets matching Properties text types', () => {
+    const f = { xMm: 10, yMm: 10, wMm: 100, hMm: 12 };
+
+    const heading = createDefaultElement('heading', 'el_h1', f, 1) as TextElement;
+    expect(heading.text).toBe('Report Heading');
+    expect(detectTextType(heading, DEFAULT_FONT)).toBe('h1');
+
+    const subheading = createDefaultElement('subheading', 'el_sub', f, 1) as TextElement;
+    expect(subheading.text).toBe('Section Subheading');
+    expect(detectTextType(subheading, DEFAULT_FONT)).toBe('subheading');
+
+    const callout = createDefaultElement('callout', 'el_call', f, 1) as TextElement;
+    expect(callout.style?.fill).toBe('#EEF2FF');
+    expect(callout.style?.border?.left?.color).toBe('#4F46E5');
+    expect(callout.style?.padding?.left).toBe(3.5);
+
+    const badge = createDefaultElement('badge', 'el_bdg', f, 1) as TextElement;
+    expect(badge.text).toBe('APPROVED');
+    expect(badge.style?.align).toEqual({ horizontal: 'center', vertical: 'middle' });
+    expect(badge.style?.border?.top).toBeDefined();
+
+    const quote = createDefaultElement('quote', 'el_quo', f, 1) as TextElement;
+    expect(detectTextType(quote, DEFAULT_FONT)).toBe('quote');
+    expect(quote.style?.border?.left).toBeDefined();
+
+    const pageNum = createDefaultElement('pageNumber', 'el_pg', f, 1) as TextElement;
+    expect(pageNum.text).toBe('Page {{pageNumber}} of {{pageCount}}');
+    expect(detectTextType(pageNum, DEFAULT_FONT)).toBe('caption');
+    expect(pageNum.style?.align?.horizontal).toBe('right');
+  });
 });
 
 describe('DEFAULT_ELEMENT_SIZES', () => {
   it('has a footprint for every palette kind, growing the data table', () => {
-    for (const kind of ALL_KINDS) {
+    for (const kind of ALL_PALETTE_KINDS) {
       expect(DEFAULT_ELEMENT_SIZES[kind].wMm).toBeGreaterThan(0);
     }
     expect(DEFAULT_ELEMENT_SIZES.dataTable.hMm).toBeNull();

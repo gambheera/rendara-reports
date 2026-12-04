@@ -23,7 +23,11 @@
  */
 
 import { Injectable, effect, inject } from '@angular/core';
-import { resolveDataTable, type ResolveOptions, type ResolvedDataTable } from '@rendara/report-engine';
+import {
+  resolveDataTable,
+  type ResolveOptions,
+  type ResolvedDataTable,
+} from '@rendara/report-engine';
 import type { RendaraTemplate } from '@rendara/report-schema';
 import { DesignerStore } from './designer-store';
 import { collectElements } from './template-ops';
@@ -41,10 +45,12 @@ export async function resolveTables(
 ): Promise<ReadonlyMap<string, ResolvedDataTable>> {
   const tables = collectElements(template).filter((el) => el.type === 'dataTable');
   const entries = await Promise.all(
-    tables.map(async (el): Promise<[string, ResolvedDataTable]> => [
-      el.id,
-      await resolveDataTable(el, data, options),
-    ]),
+    tables.map(
+      async (el): Promise<[string, ResolvedDataTable]> => [
+        el.id,
+        await resolveDataTable(el, data, options),
+      ],
+    ),
   );
   return new Map(entries);
 }

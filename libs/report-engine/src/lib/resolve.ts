@@ -67,6 +67,8 @@
  */
 
 import type {
+  ChartDatum,
+  ChartElement,
   DataTableElement,
   ElementBinding,
   GroupBand,
@@ -203,6 +205,26 @@ export interface ResolvedDataTable {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+/** One resolved data point ready for SVG or vector PDF chart rendering. */
+export interface ResolvedChartPoint {
+  /** Category / slice label. */
+  readonly label: string;
+  /** Finite numeric magnitude. */
+  readonly value: number;
+  /** Locale-formatted display string for value labels and legends. */
+  readonly formattedValue: string;
+}
+
+/**
+ * The resolved series for a {@link ChartElement}: ordered {@link points} plus
+ * any {@link errors} and {@link diagnostics} raised during expression evaluation.
+ */
+export interface ResolvedChart {
+  readonly points: readonly ResolvedChartPoint[];
+  readonly errors: readonly ExpressionError[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
 /**
  * Resolves one {@link ElementBinding} against `scope`: evaluates `binding.expr`
  * in the JSONata sandbox, then formats the result with `binding.format` and
@@ -225,8 +247,10 @@ export async function resolveBinding(
   const result = await evaluate(binding.expr, scope);
 
   if (!result.ok) {
-    const formatted = formatValueDetailed(undefined, binding.format, { ...options, fallback })
-      .formatted;
+    const formatted = formatValueDetailed(undefined, binding.format, {
+      ...options,
+      fallback,
+    }).formatted;
     return {
       raw: undefined,
       formatted,
@@ -280,8 +304,117 @@ export async function resolveElement(
         : staticValue(element.src);
     case 'shape':
     case 'dataTable':
+    case 'chart':
       return undefined;
   }
+}
+
+/**
+ * Resolves a {@link ChartElement} into ordered {@link ResolvedChartPoint}s.
+ *
+ * - When `element.source` is defined (and `data` is supplied, or no fallback
+ *   `dataPoints` exist), evaluates `source.arrayExpr` over `data` via the
+ *   sandboxed JSONata evaluator, then resolves `categoryExpr` and `valueExpr`
+ *   for each item with `$` bound to that item.
+ * - Otherwise formats the inline `element.dataPoints` array.
+ *
+ * Total — never throws; expression errors and non-numeric values emit
+ * structured {@link Diagnostic}s and skip unusable points.
+ */
+export async function resolveChart(
+  element: ChartElement,
+  data: unknown,
+  options?: ResolveOptions,
+): Promise<ResolvedChart> {
+  if (!element.source || ((data === undefined || data === null) && element.dataPoints?.length)) {
+    const points = resolveStaticChartPoints(
+      element.dataPoints ?? [],
+      element.style?.format ?? undefined,
+      options,
+    );
+    return { points, errors: [], diagnostics: [] };
+  }
+
+  const diagnostics: Diagnostic[] = [];
+  const sourceResult = await evaluate(element.source.arrayExpr, data);
+  if (!sourceResult.ok) {
+    diagnostics.push(
+      expressionDiagnostic(sourceResult.error, { elementId: element.id, role: 'source' }),
+    );
+  }
+  const items = normalizeArray(sourceResult.ok ? sourceResult.value : undefined);
+  const points: ResolvedChartPoint[] = [];
+  const valueFormat = element.source.valueFormat ?? element.style?.format ?? undefined;
+
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const catBinding = await resolveBinding({ expr: element.source.categoryExpr }, item, options, {
+      elementId: element.id,
+      rowIndex: index,
+      role: 'chartCategory',
+    });
+    collect(diagnostics, catBinding);
+
+    const valBinding = await resolveBinding(
+      { expr: element.source.valueExpr, format: valueFormat },
+      item,
+      options,
+      { elementId: element.id, rowIndex: index, role: 'chartValue' },
+    );
+    collect(diagnostics, valBinding);
+
+    const numericValue = coerceFiniteNumber(valBinding.raw);
+    if (numericValue === undefined) {
+      if (!valBinding.diagnostics?.length) {
+        const mismatch = formatDiagnostic('mismatch', element.source.valueExpr, 'number', {
+          elementId: element.id,
+          rowIndex: index,
+          role: 'chartValue',
+        });
+        if (mismatch) {
+          diagnostics.push(mismatch);
+        }
+      }
+      continue;
+    }
+
+    const formattedValue =
+      valBinding.formatted || formatValueDetailed(numericValue, valueFormat, options).formatted;
+    points.push({
+      label: catBinding.formatted || `#${index + 1}`,
+      value: numericValue,
+      formattedValue,
+    });
+  }
+
+  return { points, errors: errorsOf(diagnostics), diagnostics };
+}
+
+function resolveStaticChartPoints(
+  dataPoints: readonly ChartDatum[],
+  format: string | undefined,
+  options: ResolveOptions | undefined,
+): ResolvedChartPoint[] {
+  return dataPoints
+    .filter((d) => Number.isFinite(d.value))
+    .map((d, idx) => ({
+      label: d.label || `#${idx + 1}`,
+      value: d.value,
+      formattedValue: formatValueDetailed(d.value, format, options).formatted,
+    }));
+}
+
+function coerceFiniteNumber(raw: unknown): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return undefined;
 }
 
 /**

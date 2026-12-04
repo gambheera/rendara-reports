@@ -22,6 +22,7 @@ import {
 } from '../../state/drag-create';
 import { bindElementToPath } from '../../state/binding-ops';
 import { elementsInMarquee, normalizeRectMm, topElementAtPointMm } from '../../state/frame-ops';
+import { MarginGuides } from './margin-guides';
 import { SelectionOverlay } from './selection-overlay';
 
 /** A canvas drop's drag payload: a palette tile to create, or a field to bind. */
@@ -167,7 +168,7 @@ function dropClientPoint(event: CdkDragDrop<unknown, unknown, CanvasDropData>): 
  */
 @Component({
   selector: 'rdr-canvas-stage',
-  imports: [ReportDocument, CdkDropList, SelectionOverlay],
+  imports: [ReportDocument, CdkDropList, MarginGuides, SelectionOverlay],
   templateUrl: './canvas-stage.html',
   styleUrl: './canvas-stage.css',
   encapsulation: ViewEncapsulation.Emulated,
@@ -214,6 +215,18 @@ export class CanvasStage {
 
   /** Dotted-grid cell size (px): a 5 mm grid scaled by zoom, as a CSS length. */
   protected readonly gridSizePx = computed(() => `${mmToPx(5) * this.store.zoom()}px`);
+
+  /** Whether the alignment grid overlay on the page sheet(s) is visible. */
+  protected readonly showPageGrid = this.store.showPageGrid;
+
+  /** Indices `[0 .. pageCount - 1]` so each stacked page sheet gets its own grid box. */
+  protected readonly pageIndices = computed<readonly number[]>(() =>
+    Array.from({ length: this.store.pageCount() }, (_, i) => i),
+  );
+
+  /** Minor (5 mm) and major (10 mm, aligned to ruler numbers) grid cell sizes on the sheet. */
+  protected readonly minorGridPx = computed(() => `${mmToPx(5) * this.store.zoom()}px`);
+  protected readonly majorGridPx = computed(() => `${mmToPx(10) * this.store.zoom()}px`);
 
   /** True while the document has no body elements — drives the empty placeholder. */
   protected readonly isEmpty = computed(() => this.store.bodyElements().length === 0);
@@ -264,21 +277,31 @@ export class CanvasStage {
     const atMm = clientPointToPageMm(x, y, sheet.getBoundingClientRect(), this.store.zoom());
     const data = event.item.data;
     if (isFieldDragData(data)) {
-      this.bindFieldAt(data.bindPath, atMm);
+      this.bindFieldAt(data, { x, y }, atMm);
       return;
     }
     this.creator.addAtPoint(data, atMm);
   }
 
   /**
-   * Binds the element under `atMm` to the dropped field `path` (E6-S7 drag-to-bind):
-   * the topmost text/image element at the point gets its `binding.expr` set to the
-   * field path (preserving any existing format/fallback), selected, in one undo
-   * step. A drop over empty canvas, a non-bindable element (shape/data table), or a
-   * stale id is a safe no-op.
+   * Binds the element under `atMm` (or `clientPt` for auto-height tables) to the
+   * dropped field (E6-S7 drag-to-bind): a text/image element gets `binding.expr`,
+   * while a `dataTable` accepts an `'array'` drop (e.g. `$` or `invoice.lineItems`)
+   * as its `source.arrayExpr`, in one undo step.
    */
-  private bindFieldAt(path: string, atMm: { readonly xMm: number; readonly yMm: number }): void {
-    const id = topElementAtPointMm(this.store.bodyElements(), atMm);
+  private bindFieldAt(
+    data: FieldDragData,
+    clientPt: { readonly x: number; readonly y: number },
+    atMm: { readonly xMm: number; yMm: number },
+  ): void {
+    const domHitId =
+      typeof document !== 'undefined' && typeof document.elementsFromPoint === 'function'
+        ? (document
+            .elementsFromPoint(clientPt.x, clientPt.y)
+            .map((el) => hitElementId(el))
+            .find((hitId): hitId is string => hitId !== null) ?? null)
+        : null;
+    const id = topElementAtPointMm(this.store.bodyElements(), atMm) ?? domHitId;
     if (id === null) {
       return;
     }
@@ -286,7 +309,12 @@ export class CanvasStage {
     if (element === undefined) {
       return;
     }
-    const patch = bindElementToPath(element, path);
+    const patch = bindElementToPath(
+      element,
+      data.bindPath,
+      data.kind,
+      this.store.sampleData()?.root,
+    );
     if (patch === null) {
       return;
     }

@@ -38,10 +38,18 @@ export class TopBar {
   /** True while the document has unsaved changes since the last file save. */
   protected readonly dirty = this.store.dirty;
 
+  /** Whether the alignment grid is currently shown on the page sheet(s). */
+  protected readonly showPageGrid = this.store.showPageGrid;
+
   /** Save-status label for the title area, driven by {@link dirty} (localised, E10-S2). */
   protected readonly statusLabel = computed(() =>
     this.dirty() ? this.i18n.t('topBar.status.unsaved') : this.i18n.t('topBar.status.saved'),
   );
+
+  /** Updates the on-page grid visibility from the top-bar checkbox. */
+  protected onGridToggle(event: Event): void {
+    this.store.setShowPageGrid((event.target as HTMLInputElement).checked);
+  }
 
   /** Enters live preview mode (E6-S9) — a viewer-style render of the document. */
   protected enterPreview(): void {

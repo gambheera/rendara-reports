@@ -331,9 +331,7 @@ export function paginate(
           : index === lastPageIndex
             ? trailing
             : [];
-    const tables = slices
-      .filter((s) => s.pageIndex === index)
-      .map(stripPageIndex);
+    const tables = slices.filter((s) => s.pageIndex === index).map(stripPageIndex);
     pages.push({
       index,
       pageNumber,
@@ -507,8 +505,7 @@ function applyWidowControl(
   const moved = prev.rows[movedIdx];
   const headerH =
     (last.showHeader ? headerHeightPx : 0) + (last.continued ? last.continued.heightPx : 0);
-  const movedAndFooterHeight =
-    moved.heightPx + last.rows.reduce((sum, r) => sum + r.heightPx, 0);
+  const movedAndFooterHeight = moved.heightPx + last.rows.reduce((sum, r) => sum + r.heightPx, 0);
   if (last.startY + headerH + movedAndFooterHeight > contentBottomPx) {
     return; // pulling the row down would overflow the final page — leave as is.
   }

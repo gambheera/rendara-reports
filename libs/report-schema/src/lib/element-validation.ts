@@ -16,6 +16,11 @@
 
 import { validateBinding } from './binding-validation';
 import type {
+  ChartDataSource,
+  ChartDatum,
+  ChartElement,
+  ChartKind,
+  ChartPalette,
   ColumnAlign,
   DataTableColumn,
   DataTableElement,
@@ -39,6 +44,26 @@ export const IMAGE_FITS: readonly ImageFit[] = ['contain', 'cover', 'fill', 'non
 /** The column alignments recognised at runtime (mirrors {@link ColumnAlign}). */
 export const COLUMN_ALIGNS: readonly ColumnAlign[] = ['left', 'center', 'right'];
 
+/** The chart kinds recognised at runtime (mirrors {@link ChartKind}). */
+export const CHART_KINDS: readonly ChartKind[] = [
+  'bar',
+  'horizontalBar',
+  'line',
+  'area',
+  'pie',
+  'donut',
+];
+
+/** The chart colour palettes recognised at runtime (mirrors {@link ChartPalette}). */
+export const CHART_PALETTES: readonly ChartPalette[] = [
+  'indigo',
+  'vibrant',
+  'ocean',
+  'emerald',
+  'amber',
+  'slate',
+];
+
 /** Narrows a {@link TemplateElement} to a {@link TextElement}. */
 export function isTextElement(element: TemplateElement): element is TextElement {
   return element.type === 'text';
@@ -57,6 +82,11 @@ export function isImageElement(element: TemplateElement): element is ImageElemen
 /** Narrows a {@link TemplateElement} to a {@link DataTableElement}. */
 export function isDataTableElement(element: TemplateElement): element is DataTableElement {
   return element.type === 'dataTable';
+}
+
+/** Narrows a {@link TemplateElement} to a {@link ChartElement}. */
+export function isChartElement(element: TemplateElement): element is ChartElement {
+  return element.type === 'chart';
 }
 
 /**
@@ -275,6 +305,92 @@ function validateDataTable(
   });
 }
 
+function validateChartDatum(datum: ChartDatum, path: string, errors: ElementError[]): void {
+  if (typeof datum.label !== 'string') {
+    errors.push({ path: `${path}.label`, message: 'Chart datum `label` must be a string.' });
+  }
+  if (typeof datum.value !== 'number' || !Number.isFinite(datum.value)) {
+    errors.push({
+      path: `${path}.value`,
+      message: `Chart datum \`value\` must be a finite number, got ${datum.value}.`,
+    });
+  }
+}
+
+function validateChartSource(source: ChartDataSource, path: string, errors: ElementError[]): void {
+  if (!isNonEmptyString(source.arrayExpr)) {
+    errors.push({
+      path: `${path}.arrayExpr`,
+      message: 'Chart `source.arrayExpr` must be a non-empty expression string.',
+    });
+  }
+  if (!isNonEmptyString(source.categoryExpr)) {
+    errors.push({
+      path: `${path}.categoryExpr`,
+      message: 'Chart `source.categoryExpr` must be a non-empty expression string.',
+    });
+  }
+  if (!isNonEmptyString(source.valueExpr)) {
+    errors.push({
+      path: `${path}.valueExpr`,
+      message: 'Chart `source.valueExpr` must be a non-empty expression string.',
+    });
+  }
+  if (
+    source.valueFormat !== undefined &&
+    source.valueFormat !== null &&
+    !isNonEmptyString(source.valueFormat)
+  ) {
+    errors.push({
+      path: `${path}.valueFormat`,
+      message: 'Chart `source.valueFormat` must be null or a non-empty format token.',
+    });
+  }
+}
+
+function validateChart(
+  element: ChartElement,
+  at: (rel: string) => string,
+  errors: ElementError[],
+): void {
+  if (!CHART_KINDS.includes(element.chartType)) {
+    errors.push({
+      path: at('chartType'),
+      message: `Chart \`chartType\` must be one of ${CHART_KINDS.join(', ')}, got ${JSON.stringify(element.chartType)}.`,
+    });
+  }
+  if (element.palette !== undefined && !CHART_PALETTES.includes(element.palette)) {
+    errors.push({
+      path: at('palette'),
+      message: `Chart \`palette\` must be one of ${CHART_PALETTES.join(', ')}, got ${JSON.stringify(element.palette)}.`,
+    });
+  }
+  if (element.title !== undefined && typeof element.title !== 'string') {
+    errors.push({ path: at('title'), message: 'Chart `title` must be a string.' });
+  }
+  if (typeof element.showLegend !== 'boolean') {
+    errors.push({ path: at('showLegend'), message: 'Chart `showLegend` must be a boolean.' });
+  }
+  if (typeof element.showValues !== 'boolean') {
+    errors.push({ path: at('showValues'), message: 'Chart `showValues` must be a boolean.' });
+  }
+  if (typeof element.showGrid !== 'boolean') {
+    errors.push({ path: at('showGrid'), message: 'Chart `showGrid` must be a boolean.' });
+  }
+  if (element.dataPoints === undefined && element.source === undefined) {
+    errors.push({
+      path: at('(dataPoints|source)'),
+      message: 'Chart element must have either static `dataPoints` or a dynamic `source`.',
+    });
+  }
+  element.dataPoints?.forEach((datum, index) => {
+    validateChartDatum(datum, at(`dataPoints[${index}]`), errors);
+  });
+  if (element.source !== undefined) {
+    validateChartSource(element.source, at('source'), errors);
+  }
+}
+
 /**
  * Focused per-type element validation (E1-S3 QA). Checks the common
  * id/z/frame fields and each element type's own structural rules, returning one
@@ -329,6 +445,9 @@ export function validateElement(element: TemplateElement): ElementError[] {
       break;
     case 'dataTable':
       validateDataTable(element, at, errors);
+      break;
+    case 'chart':
+      validateChart(element, at, errors);
       break;
     default:
       return assertNever(element);

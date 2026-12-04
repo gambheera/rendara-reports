@@ -90,11 +90,7 @@ export function ptToMm(pt: number): number {
  * the given DPI. This is the entry point the layout engine uses when it only
  * knows the value's unit at runtime (from `page.units`).
  */
-export function unitToPx(
-  value: number,
-  unit: AuthoringUnit,
-  dpi: number = DEFAULT_DPI
-): number {
+export function unitToPx(value: number, unit: AuthoringUnit, dpi: number = DEFAULT_DPI): number {
   switch (unit) {
     case 'mm':
       return mmToPx(value, dpi);
@@ -109,11 +105,7 @@ export function unitToPx(
  * Converts a px value back to the template's {@link AuthoringUnit} at the given
  * DPI — the inverse of {@link unitToPx}.
  */
-export function pxToUnit(
-  px: number,
-  unit: AuthoringUnit,
-  dpi: number = DEFAULT_DPI
-): number {
+export function pxToUnit(px: number, unit: AuthoringUnit, dpi: number = DEFAULT_DPI): number {
   switch (unit) {
     case 'mm':
       return pxToMm(px, dpi);

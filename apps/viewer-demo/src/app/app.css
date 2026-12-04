@@ -68,3 +68,27 @@
   flex: 1 1 auto;
   min-height: 0;
 }
+
+/* Print: land only the report in the print preview. The viewer already hides its
+   own interactive shell and reveals a natural-size, one-sheet-per-page print
+   mirror under `@media print`; a published library must not reach out and hide the
+   host's DOM, so the host is responsible for hiding *its own* chrome. Hide the demo
+   header + events panel and let the viewer flow at natural height so `window.print()`
+   emits the report alone. This is the integration pattern hosts should copy. */
+@media print {
+  .rdr-demo {
+    display: block;
+    height: auto;
+  }
+
+  .rdr-demo h1,
+  .rdr-demo-events {
+    display: none !important;
+  }
+
+  .rdr-demo-viewer {
+    flex: none;
+    min-height: 0;
+    height: auto;
+  }
+}

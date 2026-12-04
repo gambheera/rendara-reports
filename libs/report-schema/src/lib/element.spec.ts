@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
+  ChartElement,
   DataTableElement,
   ElementType,
   ImageElement,
@@ -8,10 +9,13 @@ import type {
   TextElement,
 } from './element';
 import {
+  CHART_KINDS,
+  CHART_PALETTES,
   COLUMN_ALIGNS,
   IMAGE_FITS,
   SHAPE_KINDS,
   assertNever,
+  isChartElement,
   isDataTableElement,
   isImageElement,
   isShapeElement,
@@ -80,6 +84,40 @@ const table: DataTableElement = {
 
 const groupedTable: DataTableElement = { ...table, groups: [{ groupBy: '$.category' }] };
 
+const chart: ChartElement = {
+  id: 'el_chart',
+  type: 'chart',
+  frame: { xMm: 15, yMm: 120, wMm: 120, hMm: 65 },
+  z: 1,
+  chartType: 'bar',
+  title: 'Quarterly Revenue',
+  palette: 'indigo',
+  showLegend: true,
+  showValues: true,
+  showGrid: true,
+  dataPoints: [
+    { label: 'Q1', value: 42 },
+    { label: 'Q2', value: 68 },
+  ],
+};
+
+const boundChart: ChartElement = {
+  id: 'el_bound_chart',
+  type: 'chart',
+  frame: { xMm: 15, yMm: 120, wMm: 120, hMm: 65 },
+  z: 1,
+  chartType: 'line',
+  showLegend: false,
+  showValues: true,
+  showGrid: true,
+  source: {
+    arrayExpr: 'invoice.lineItems',
+    categoryExpr: '$.description',
+    valueExpr: '$.amount',
+    valueFormat: 'currency:USD',
+  },
+};
+
 describe('element fixtures validate (E1-S3 QA)', () => {
   it.each<readonly [string, TemplateElement]>([
     ['text (static)', text],
@@ -88,14 +126,16 @@ describe('element fixtures validate (E1-S3 QA)', () => {
     ['image', image],
     ['dataTable', table],
     ['dataTable (grouped)', groupedTable],
+    ['chart (static)', chart],
+    ['chart (bound)', boundChart],
   ])('%s fixture is valid', (_label, element) => {
     expect(validateElement(element)).toEqual([]);
     expect(isValidElement(element)).toBe(true);
   });
 
-  it('exercises all four element types in one suite', () => {
-    const present = new Set([text, shape, image, table].map((element) => element.type));
-    expect(present).toEqual(new Set<ElementType>(['text', 'shape', 'image', 'dataTable']));
+  it('exercises all five element types in one suite', () => {
+    const present = new Set([text, shape, image, table, chart].map((element) => element.type));
+    expect(present).toEqual(new Set<ElementType>(['text', 'shape', 'image', 'dataTable', 'chart']));
   });
 });
 
@@ -106,6 +146,7 @@ describe('element type guards (E1-S3)', () => {
     expect(isShapeElement(shape)).toBe(true);
     expect(isImageElement(image)).toBe(true);
     expect(isDataTableElement(table)).toBe(true);
+    expect(isChartElement(chart)).toBe(true);
   });
 
   it('narrow the static type', () => {
@@ -136,6 +177,8 @@ function describeElement(element: TemplateElement): string {
       return element.fit;
     case 'dataTable':
       return `${element.columns.length} columns`;
+    case 'chart':
+      return element.chartType;
     default:
       return assertNever(element);
   }
@@ -147,6 +190,7 @@ const ELEMENT_LABELS = {
   shape: 'Shape',
   image: 'Image',
   dataTable: 'Data table',
+  chart: 'Chart',
 } satisfies Record<ElementType, string>;
 
 describe('exhaustive union handling (E1-S3)', () => {
@@ -156,6 +200,7 @@ describe('exhaustive union handling (E1-S3)', () => {
     expect(describeElement(shape)).toBe('line');
     expect(describeElement(image)).toBe('contain');
     expect(describeElement(table)).toBe('2 columns');
+    expect(describeElement(chart)).toBe('bar');
   });
 
   it('labels every discriminant', () => {
@@ -174,6 +219,8 @@ describe('exhaustive union handling (E1-S3)', () => {
     expect(SHAPE_KINDS).toEqual(['line', 'rect', 'ellipse']);
     expect(IMAGE_FITS).toEqual(['contain', 'cover', 'fill', 'none', 'scale-down']);
     expect(COLUMN_ALIGNS).toEqual(['left', 'center', 'right']);
+    expect(CHART_KINDS).toEqual(['bar', 'horizontalBar', 'line', 'area', 'pie', 'donut']);
+    expect(CHART_PALETTES).toEqual(['indigo', 'vibrant', 'ocean', 'emerald', 'amber', 'slate']);
   });
 });
 
@@ -501,5 +548,51 @@ describe('group band & aggregate validation (E1-S5)', () => {
     expect(validateElement(broken)).toContainEqual(
       expect.objectContaining({ path: 'el_table.groups[0].header.label.expr' }),
     );
+  });
+});
+
+describe('chart element validation (v1.1.0)', () => {
+  it('rejects a chart with neither dataPoints nor source', () => {
+    const emptyChart: ChartElement = {
+      id: 'el_chart',
+      type: 'chart',
+      frame: chart.frame,
+      z: 1,
+      chartType: 'bar',
+      showLegend: true,
+      showValues: true,
+      showGrid: true,
+    };
+    expect(validateElement(emptyChart)).toContainEqual(
+      expect.objectContaining({ path: 'el_chart.(dataPoints|source)' }),
+    );
+  });
+
+  it('reports invalid chartType, palette, title, flags, dataPoints, and source fields', () => {
+    const broken = {
+      ...chart,
+      chartType: 'radar',
+      palette: 'neon',
+      title: 123,
+      showLegend: 'yes',
+      showValues: null,
+      showGrid: 0,
+      dataPoints: [{ label: 99, value: Number.NaN }],
+      source: { arrayExpr: '', categoryExpr: '', valueExpr: '', valueFormat: '' },
+    } as unknown as ChartElement;
+
+    const paths = validateElement(broken).map((e) => e.path);
+    expect(paths).toContain('el_chart.chartType');
+    expect(paths).toContain('el_chart.palette');
+    expect(paths).toContain('el_chart.title');
+    expect(paths).toContain('el_chart.showLegend');
+    expect(paths).toContain('el_chart.showValues');
+    expect(paths).toContain('el_chart.showGrid');
+    expect(paths).toContain('el_chart.dataPoints[0].label');
+    expect(paths).toContain('el_chart.dataPoints[0].value');
+    expect(paths).toContain('el_chart.source.arrayExpr');
+    expect(paths).toContain('el_chart.source.categoryExpr');
+    expect(paths).toContain('el_chart.source.valueExpr');
+    expect(paths).toContain('el_chart.source.valueFormat');
   });
 });

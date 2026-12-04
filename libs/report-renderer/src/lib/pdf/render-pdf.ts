@@ -23,9 +23,10 @@
  */
 
 import { DEFAULT_DPI, pxToPt } from '@rendara/report-engine';
-import type { PaginatedDocument } from '@rendara/report-engine';
+import type { PaginatedDocument, ResolvedChart } from '@rendara/report-engine';
 import type { RendaraTemplate } from '@rendara/report-schema';
 
+import type { ChartContentView } from '../chart-view-model';
 import {
   buildPageViewModel,
   type ElementBoxView,
@@ -59,6 +60,8 @@ export interface RenderDocumentToPdfInput {
   readonly template: RendaraTemplate;
   /** Resolved binding display strings by element id (from the engine's resolver). */
   readonly resolvedValues?: ReadonlyMap<string, string>;
+  /** Resolved chart series by element id (from the engine's `resolveChart`). */
+  readonly resolvedCharts?: ReadonlyMap<string, ResolvedChart>;
   /**
    * 1-based page numbers to include, in order. Out-of-range numbers are dropped
    * and duplicates collapsed. Omit to export every page.
@@ -92,6 +95,7 @@ const ASCENT = 0.8;
 export function renderDocumentToPdf(input: RenderDocumentToPdfInput): RenderedPdf {
   const { document, template } = input;
   const resolvedValues = input.resolvedValues ?? new Map<string, string>();
+  const resolvedCharts = input.resolvedCharts;
   const includeWatermark = input.includeWatermark ?? true;
   const watermark = includeWatermark ? document.watermark : null;
   const dpi = document.geometry.dpi ?? DEFAULT_DPI;
@@ -112,6 +116,7 @@ export function renderDocumentToPdf(input: RenderDocumentToPdfInput): RenderedPd
     const vm = buildPageViewModel(page, document.geometry, {
       template,
       resolvedValues,
+      resolvedCharts,
       watermark,
       zoom: 1,
     });
@@ -188,8 +193,75 @@ function writeElement(ctx: PageContext, box: ElementBoxView): void {
     });
   } else if (content.kind === 'shape') {
     writeShape(ctx, content, box.leftPx, box.topPx);
+  } else if (content.kind === 'chart') {
+    const padLeft = parsePx(box.boxStyle['padding-left'], 0);
+    const padTop = parsePx(box.boxStyle['padding-top'], 0);
+    writeChart(ctx, content, box.leftPx + padLeft, box.topPx + padTop);
   }
   // Images are intentionally not painted on the default client-side path (ADR 0012).
+}
+
+/** Paints a vector chart (axes, gridlines, bars, line/area paths, pie/donut sectors, labels). */
+function writeChart(
+  ctx: PageContext,
+  content: ChartContentView,
+  leftPx: number,
+  topPx: number,
+): void {
+  const { dpi, heightPt } = ctx;
+  const toX = (px: number): number => pxToPt(leftPx + px, dpi);
+  const toY = (px: number): number => heightPt - pxToPt(topPx + px, dpi);
+  const len = (px: number): number => pxToPt(px, dpi);
+
+  for (const ln of content.lines) {
+    const stroke = parseColor(ln.stroke);
+    if (stroke) {
+      ctx.page.line(toX(ln.x1), toY(ln.y1), toX(ln.x2), toY(ln.y2), {
+        stroke,
+        lineWidthPt: len(ln.widthPx),
+        dash: ln.dashed ? [len(3), len(3)] : undefined,
+      });
+    }
+  }
+  for (const p of content.paths) {
+    if (p.pdfPolygon && p.pdfPolygon.length >= 2) {
+      ctx.page.polygon(
+        p.pdfPolygon.map((pt) => ({ x: toX(pt.x), y: toY(pt.y) })),
+        {
+          fill: p.fill ? (parseColor(p.fill) ?? undefined) : undefined,
+          stroke: p.stroke && p.strokeWidthPx ? (parseColor(p.stroke) ?? undefined) : undefined,
+          lineWidthPt: p.strokeWidthPx ? len(p.strokeWidthPx) : undefined,
+          alpha: p.fillOpacity,
+          close: !p.pdfOpen,
+        },
+      );
+    }
+  }
+  for (const r of content.rects) {
+    const fill = parseColor(r.fill);
+    if (fill) {
+      ctx.page.rect(toX(r.x), toY(r.y + r.height), len(r.width), len(r.height), { fill });
+    }
+  }
+  for (const c of content.circles) {
+    const d = len(c.r * 2);
+    ctx.page.ellipse(toX(c.cx - c.r), toY(c.cy + c.r), d, d, {
+      fill: parseColor(c.fill) ?? undefined,
+      stroke: c.stroke ? (parseColor(c.stroke) ?? undefined) : undefined,
+      lineWidthPt: c.strokeWidthPx ? len(c.strokeWidthPx) : undefined,
+    });
+  }
+  for (const t of content.texts) {
+    if (!t.text) continue;
+    const sizePt = len(t.fontSizePx);
+    const wPt = measureTextWidthPt(t.text, sizePt);
+    const xPt = toX(t.x) - (t.anchor === 'middle' ? wPt / 2 : t.anchor === 'end' ? wPt : 0);
+    ctx.page.text(xPt, toY(t.y) - sizePt * 0.32, t.text, {
+      font: t.fontWeight >= 600 ? 'Helvetica-Bold' : 'Helvetica',
+      sizePt,
+      color: parseColor(t.fill) ?? DEFAULT_TEXT_COLOR,
+    });
+  }
 }
 
 /** Paints a data-table slice: per-row decoration, then cell and band-label text. */

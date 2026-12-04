@@ -243,6 +243,20 @@ export const NoThumbnailRail: Story = {
 };
 
 /**
+ * Minimized thumbnail rail: `config.thumbnailsMinimized: true` starts the left
+ * page rail in its compact strip (`68px` wide) while keeping `40px`-wide miniature
+ * page thumbnails visible and clickable; click **Expand page thumbnails** (`›`) at
+ * the top of the rail to restore full-size thumbnails.
+ */
+export const MinimizedThumbnailRail: Story = {
+  args: {
+    template: invoice.template,
+    data: paginatedData,
+    config: { initialZoom: 'fit-width', pageMode: 'continuous', thumbnailsMinimized: true },
+  },
+};
+
+/**
  * Empty state (E7-S5): no template supplied — the viewer shows the calm
  * "No data to display" placeholder instead of a blank area.
  */

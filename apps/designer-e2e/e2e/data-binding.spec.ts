@@ -18,13 +18,11 @@ const SAMPLE = JSON.stringify({
 /** Imports the sample Data JSON through the Data tab's file input. */
 async function importSample(page: import('@playwright/test').Page): Promise<void> {
   await page.getByRole('tab', { name: 'Data' }).click();
-  await page
-    .locator('rdr-data-panel input[type="file"]')
-    .setInputFiles({
-      name: 'invoice-sample.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(SAMPLE),
-    });
+  await page.locator('rdr-data-panel input[type="file"]').setInputFiles({
+    name: 'invoice-sample.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(SAMPLE),
+  });
   await expect(page.getByRole('tree', { name: 'Sample data fields' })).toBeVisible();
 }
 

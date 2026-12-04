@@ -5,4 +5,4 @@
  * in Epic 1. For now this exports only the contract version so downstream
  * layers have a legal symbol to import and the module boundaries are exercised.
  */
-export const SCHEMA_VERSION = '1.0.0' as const;
+export const SCHEMA_VERSION = '1.1.0' as const;

@@ -729,4 +729,194 @@ describe('PropertiesPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clear binding/ }));
     expect(bindingOf(store)).toBeUndefined();
   });
+
+  // --- Rich Text typography & Appearance controls --------------------------
+
+  it('applies a semantic Text type preset (Heading 1, Code) and expands short frames', async () => {
+    const { store } = await renderPanel((s) => {
+      s.addElement(textEl('t', { frame: { xMm: 15, yMm: 30, wMm: 40, hMm: 6 } }));
+      s.selectOne('t');
+    });
+
+    const typeSelect = screen.getByLabelText(/Text type/i) as HTMLSelectElement;
+    expect(typeSelect.value).toBe('paragraph');
+
+    fireEvent.change(typeSelect, { target: { value: 'h1' } });
+    const h1El = store.primarySelection();
+    expect(h1El?.type === 'text' && h1El.style?.font).toMatchObject({
+      sizePt: 18,
+      weight: 'bold',
+      style: 'normal',
+    });
+    expect(h1El?.frame.hMm).toBe(10);
+
+    // Switching to Code sets JetBrains Mono; switching back to Paragraph restores default font.
+    fireEvent.change(typeSelect, { target: { value: 'code' } });
+    const codeEl = store.primarySelection();
+    expect(codeEl?.type === 'text' && codeEl.style?.font?.family).toBe('JetBrains Mono');
+
+    fireEvent.change(typeSelect, { target: { value: 'paragraph' } });
+    const paraEl = store.primarySelection();
+    expect(paraEl?.type === 'text' && paraEl.style?.font?.family).toBe('Inter');
+  });
+
+  it('offers expanded Sans-serif, Serif and Monospace fonts plus custom document defaults', async () => {
+    const { view } = await renderPanel((s) => {
+      s.setPage({ ...s.page(), defaultFont: { family: 'Bespoke Corp Sans', sizePt: 10 } });
+      s.addElement(textEl('t'));
+      s.selectOne('t');
+    });
+
+    const familySelect = screen.getByLabelText(/Font family/i) as HTMLSelectElement;
+    const labels = Array.from(familySelect.querySelectorAll('optgroup')).map((g) => g.label);
+    expect(labels).toEqual(['Document', 'Sans-serif', 'Serif', 'Monospace']);
+
+    const options = Array.from(view.container.querySelectorAll('optgroup option')).map(
+      (o) => (o as HTMLOptionElement).value,
+    );
+    expect(options).toContain('Bespoke Corp Sans');
+    expect(options).toContain('Playfair Display');
+    expect(options).toContain('JetBrains Mono');
+  });
+
+  it('edits weight tier, italic slant, text colour (swatch + hex) and horizontal/vertical alignment', async () => {
+    const { store } = await renderPanel((s) => {
+      s.addElement(textEl('t'));
+      s.selectOne('t');
+    });
+
+    fireEvent.change(screen.getByLabelText(/Weight tier/i), { target: { value: '600' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Italic' }));
+    fireEvent.click(screen.getByRole('button', { name: /Indigo text swatch/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Align text center' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vertical align middle' }));
+
+    const el = store.primarySelection();
+    expect(el?.type === 'text' && el.style).toEqual({
+      font: { weight: 600, style: 'italic' },
+      color: '#4F46E5',
+      align: { horizontal: 'center', vertical: 'middle' },
+    });
+
+    // Typing a custom colour in the hex input updates style.color live.
+    fireEvent.input(screen.getByLabelText('Text colour'), { target: { value: '#DC2626' } });
+    const el2 = store.primarySelection();
+    expect(el2?.type === 'text' && el2.style?.color).toBe('#DC2626');
+  });
+
+  it('edits Appearance background fill, border rules and 4-side padding for a text box', async () => {
+    const { store } = await renderPanel((s) => {
+      s.addElement(textEl('t'));
+      s.selectOne('t');
+    });
+
+    // Enable background fill and customise its colour (native <input type="color"> normalises to lowercase).
+    fireEvent.click(screen.getByLabelText(/Background fill/i));
+    expect((store.primarySelection() as { style?: { fill?: string } }).style?.fill).toBe('#EEF2FF');
+
+    fireEvent.input(screen.getByLabelText(/Background colour/i), { target: { value: '#fef3c7' } });
+    expect((store.primarySelection() as { style?: { fill?: string } }).style?.fill).toBe('#fef3c7');
+
+    // Enable Bottom rule border and customize style, width, and colour.
+    fireEvent.change(screen.getByLabelText(/^Border$/i), { target: { value: 'bottom' } });
+    fireEvent.change(screen.getByLabelText(/Border style/i), { target: { value: 'dashed' } });
+    fireEvent.input(screen.getByLabelText(/Border width/i), { target: { value: '0.6' } });
+    fireEvent.input(screen.getByLabelText(/Border colour/i), { target: { value: '#4f46e5' } });
+
+    // Set inner padding on top and left.
+    fireEvent.input(screen.getByLabelText(/Pad top/i), { target: { value: '2' } });
+    fireEvent.input(screen.getByLabelText(/Pad left/i), { target: { value: '3.5' } });
+
+    const el = store.primarySelection();
+    expect(el?.type === 'text' && el.style).toMatchObject({
+      fill: '#fef3c7',
+      border: {
+        bottom: { widthMm: 0.6, style: 'dashed', color: '#4f46e5' },
+      },
+      padding: { top: 2, right: 0, bottom: 0, left: 3.5 },
+    });
+  });
+
+  it('edits Chart type, title, palette, toggles, static data points, and JSON binding', async () => {
+    const chartEl: TemplateElement = {
+      id: 'c1',
+      type: 'chart',
+      chartType: 'bar',
+      title: 'Quarterly Revenue',
+      palette: 'indigo',
+      showLegend: true,
+      showValues: true,
+      showGrid: true,
+      frame: { xMm: 15, yMm: 40, wMm: 120, hMm: 70 },
+      z: 1,
+      dataPoints: [
+        { label: 'Q1', value: 42 },
+        { label: 'Q2', value: 68 },
+      ],
+    };
+
+    const { store } = await renderPanel((s) => {
+      const parsed = parseSampleData(
+        JSON.stringify({
+          items: [
+            { category: 'North', amount: 120 },
+            { category: 'South', amount: 240 },
+          ],
+        }),
+      );
+      if (parsed.ok) {
+        s.setSampleData(parsed.data);
+      }
+      s.addElement(chartEl);
+      s.selectOne('c1');
+    });
+
+    fireEvent.input(screen.getByLabelText('Chart title'), { target: { value: 'Regional Sales' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Palette Ocean' }));
+    fireEvent.click(screen.getByLabelText(/Show legend/i));
+    fireEvent.click(screen.getByLabelText(/Show value labels/i));
+    fireEvent.click(screen.getByLabelText(/Show gridlines/i));
+
+    // Static data points: add, edit label/value, and remove
+    fireEvent.click(screen.getByRole('button', { name: '+ Add data point' }));
+    fireEvent.input(screen.getByLabelText('Point 3 label'), { target: { value: 'Q3' } });
+    fireEvent.input(screen.getByLabelText('Point 3 value'), { target: { value: '95' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove point 1' }));
+
+    let current = store.primarySelection();
+    expect(current?.type === 'chart' && current).toMatchObject({
+      title: 'Regional Sales',
+      palette: 'ocean',
+      showLegend: false,
+      showValues: false,
+      showGrid: false,
+      dataPoints: [
+        { label: 'Q2', value: 68 },
+        { label: 'Q3', value: 95 },
+      ],
+    });
+
+    // Switch chart type to donut and switch data mode to JSON Binding
+    fireEvent.change(screen.getByLabelText('Chart type'), { target: { value: 'donut' } });
+    fireEvent.click(screen.getByRole('button', { name: 'JSON Binding' }));
+    fireEvent.input(screen.getByLabelText('Chart source array'), { target: { value: 'items' } });
+    fireEvent.input(screen.getByLabelText('Category expression'), {
+      target: { value: '$.category' },
+    });
+    fireEvent.input(screen.getByLabelText('Value expression'), { target: { value: '$.amount' } });
+    fireEvent.change(screen.getByLabelText('Value format'), {
+      target: { value: 'currency:USD' },
+    });
+
+    current = store.primarySelection();
+    expect(current?.type === 'chart' && current).toMatchObject({
+      chartType: 'donut',
+      source: {
+        arrayExpr: 'items',
+        categoryExpr: '$.category',
+        valueExpr: '$.amount',
+        valueFormat: 'currency:USD',
+      },
+    });
+  });
 });

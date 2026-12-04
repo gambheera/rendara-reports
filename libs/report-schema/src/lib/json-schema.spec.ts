@@ -24,14 +24,14 @@ describe('Template JSON Schema (E1-S6)', () => {
     expect(TEMPLATE_JSON_SCHEMA.$schema).toContain('draft-07');
   });
 
-  it('models the four v1 element variants via a discriminated union', () => {
+  it('models the element variants via a discriminated union', () => {
     const element = TEMPLATE_JSON_SCHEMA['definitions'].element as {
       discriminator: { propertyName: string };
       oneOf: { properties: { type: { const: string } } }[];
     };
     expect(element.discriminator.propertyName).toBe('type');
     const variants = element.oneOf.map((branch) => branch.properties.type.const);
-    expect(variants).toEqual(['text', 'shape', 'image', 'dataTable']);
+    expect(variants).toEqual(['text', 'shape', 'image', 'dataTable', 'chart']);
   });
 
   it('locks every object against unknown properties at the root', () => {

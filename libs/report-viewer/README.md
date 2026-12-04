@@ -134,12 +134,12 @@ export class HostApp {
 
 ## Public API (brief §8)
 
-| Input      | Type                                | Notes                                                                                                                      |
-| ---------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `template` | `RendaraTemplate \| string \| null` | A validated template object or a raw JSON string. `null` paints nothing.                                                   |
-| `data`     | `unknown`                           | Arbitrary host JSON bound into the template.                                                                               |
-| `config`   | `ViewerConfig`                      | `locale`, `initialZoom`, `toolbar`, `watermark`, `pageMode`, `thumbnails`, `pdfExporter`, `exportFilename`, `pdfMetadata`. |
-| `theme`    | `ViewerTheme`                       | `--rdr-*` CSS custom-property overrides for the host.                                                                      |
+| Input      | Type                                | Notes                                                                                                                                             |
+| ---------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template` | `RendaraTemplate \| string \| null` | A validated template object or a raw JSON string. `null` paints nothing.                                                                          |
+| `data`     | `unknown`                           | Arbitrary host JSON bound into the template.                                                                                                      |
+| `config`   | `ViewerConfig`                      | `locale`, `initialZoom`, `toolbar`, `watermark`, `pageMode`, `thumbnails`, `thumbnailsMinimized`, `pdfExporter`, `exportFilename`, `pdfMetadata`. |
+| `theme`    | `ViewerTheme`                       | `--rdr-*` CSS custom-property overrides for the host.                                                                                             |
 
 | Output       | Payload              | Fired when                                       |
 | ------------ | -------------------- | ------------------------------------------------ |
@@ -338,11 +338,17 @@ highlight colours are themeable via the renderer's `--rdr-search-highlight` and
 ## Optional thumbnail rail (E8-S7)
 
 The left **thumbnail rail** — one mini render per page, the current page outlined,
-click to jump — is optional. The toolbar's **Toggle page thumbnails** action shows
-or hides it at runtime (a hidden rail is removed from the DOM, freeing the width
-for the report). Set the rail's initial visibility with `config.thumbnails: false`
-(default `true`), and hide the toggle button itself with
-`config.toolbar.thumbnails: false`.
+click to jump — is optional and minimizable:
+
+- **Minimize / expand:** Click **Minimize page thumbnails** (`‹`) at the top of the
+  rail to collapse it to a compact strip while keeping miniature page thumbnails
+  visible and clickable; click **Expand page thumbnails** (`›`) to restore full
+  width. Set `config.thumbnailsMinimized: true` (default `false`) to start minimized.
+- **Show / hide completely:** The toolbar's **Toggle page thumbnails** action shows
+  or hides the rail at runtime (a hidden rail is removed from the DOM, freeing the
+  full width for the report). Set initial visibility with `config.thumbnails: false`
+  (default `true`), and hide the toolbar toggle button itself with
+  `config.toolbar.thumbnails: false`.
 
 ## Localization & RTL (E10-S2)
 

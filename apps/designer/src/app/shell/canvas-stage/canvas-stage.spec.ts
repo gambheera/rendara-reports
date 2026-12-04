@@ -331,4 +331,20 @@ describe('CanvasStage', () => {
 
     expect(store.bodyElements()).toHaveLength(0);
   });
+
+  it('renders the on-page grid when showPageGrid is true and hides it when toggled off', async () => {
+    const view = await render(CanvasStage);
+    const store = TestBed.inject(DesignerStore);
+
+    expect(view.container.querySelector('[data-page-grid]')).toBeTruthy();
+    expect(view.container.querySelector('rdr-margin-guides')).toBeTruthy();
+
+    store.setShowPageGrid(false);
+    view.detectChanges();
+    expect(view.container.querySelector('[data-page-grid]')).toBeNull();
+
+    store.togglePageGrid();
+    view.detectChanges();
+    expect(view.container.querySelector('[data-page-grid]')).toBeTruthy();
+  });
 });

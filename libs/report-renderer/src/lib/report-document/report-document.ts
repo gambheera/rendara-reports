@@ -14,6 +14,7 @@ import {
 import type {
   PaginatedDocument,
   PaginatedPage,
+  ResolvedChart,
   TextDirection,
   Watermark,
 } from '@rendara/report-engine';
@@ -102,6 +103,8 @@ export class ReportDocument {
   readonly template = input<RendaraTemplate | null>(null);
   /** Resolved binding display strings by element id, forwarded to every page. */
   readonly resolvedValues = input<ReadonlyMap<string, string>>(new Map());
+  /** Resolved chart series by element id, forwarded to every page. */
+  readonly resolvedCharts = input<ReadonlyMap<string, ResolvedChart>>(new Map());
   /** CSS colour for every page's sheet fill; `null` → white paper. */
   readonly background = input<string | null>(null);
   /** Zoom spec: an explicit scale factor or a fit mode. Defaults to `1` (100%). */

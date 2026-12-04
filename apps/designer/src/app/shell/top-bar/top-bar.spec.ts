@@ -105,6 +105,24 @@ describe('TopBar', () => {
 
     expect(screen.getByRole('button', { name: 'Exportieren' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Vorschau' })).toBeTruthy();
+    expect(screen.getByLabelText('Raster anzeigen')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+  });
+
+  it('toggles the on-page grid checkbox without marking the document dirty', async () => {
+    await renderTopBar();
+    const store = TestBed.inject(DesignerStore);
+
+    const gridCheck = screen.getByLabelText('Show grid') as HTMLInputElement;
+    expect(gridCheck.checked).toBe(true);
+    expect(store.showPageGrid()).toBe(true);
+
+    await fireEvent.click(gridCheck);
+    expect(store.showPageGrid()).toBe(false);
+    expect(store.dirty()).toBe(false);
+
+    await fireEvent.click(gridCheck);
+    expect(store.showPageGrid()).toBe(true);
+    expect(store.dirty()).toBe(false);
   });
 });

@@ -35,7 +35,7 @@ test.describe('Shape properties', () => {
     await expect(page.getByLabel('Fill colour')).toBeVisible();
 
     // The other two shape primitives render too (per-shape coverage).
-    await page.getByRole('button', { name: 'Add Line' }).click();
+    await page.getByRole('button', { name: 'Add Line', exact: true }).click();
     await expect(canvas.locator('svg.rdr-shape line')).toHaveCount(1);
     await page.getByRole('button', { name: 'Add Ellipse' }).click();
     await expect(canvas.locator('svg.rdr-shape ellipse')).toHaveCount(1);

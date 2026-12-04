@@ -3,6 +3,7 @@ import {
   goldenInvoiceTemplate,
   goldenTabularReportData,
   goldenTabularReportTemplate,
+  type ChartElement,
   type DataTableElement,
   type TemplateElement,
 } from '@rendara/report-schema';
@@ -11,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { summarizeDiagnostics, type Diagnostic } from './diagnostics';
 import {
   resolveBinding,
+  resolveChart,
   resolveDataTable,
   resolveElement,
   type ResolvedDataTable,
@@ -19,10 +21,7 @@ import {
 // --- fixture helpers ---------------------------------------------------------
 
 /** Pulls the (only) data table out of a golden template's body by id. */
-function tableFromGolden(
-  template: typeof goldenInvoiceTemplate,
-  id: string,
-): DataTableElement {
+function tableFromGolden(template: typeof goldenInvoiceTemplate, id: string): DataTableElement {
   const el = template.body.elements.find((e) => e.id === id);
   if (!el || el.type !== 'dataTable') {
     throw new Error(`no data table '${id}' in template`);
@@ -70,10 +69,7 @@ function cell(row: ResolvedDataTable['rows'][number], columnKey: string) {
 
 describe('resolveBinding', () => {
   it('evaluates and formats with the binding format token', async () => {
-    const res = await resolveBinding(
-      { expr: 'price', format: 'currency:USD' },
-      { price: 1234.5 },
-    );
+    const res = await resolveBinding({ expr: 'price', format: 'currency:USD' }, { price: 1234.5 });
     expect(res.raw).toBe(1234.5);
     expect(res.formatted).toBe('$1,234.50');
     expect(res.error).toBeUndefined();
@@ -299,9 +295,7 @@ describe('resolveDataTable — aggregate edge cases', () => {
     const data = { items: [{ n: 10 }, { n: 20 }, { n: 30 }] };
     const build = (expr: string) =>
       makeTable({
-        columns: [
-          { key: 'n', header: 'N', cell: { expr: '$.n' }, footer: { expr }, widthMm: 40 },
-        ],
+        columns: [{ key: 'n', header: 'N', cell: { expr: '$.n' }, footer: { expr }, widthMm: 40 }],
       });
     const avg = await resolveDataTable(build('$average(items.n)'), data);
     const count = await resolveDataTable(build('$count(items.n)'), data);
@@ -362,18 +356,29 @@ describe('resolveDataTable — grouping', () => {
     });
 
     const numeric = await resolveDataTable(grouped, {
-      items: [{ k: 1, v: 'a' }, { k: 1, v: 'b' }, { k: 2, v: 'c' }],
+      items: [
+        { k: 1, v: 'a' },
+        { k: 1, v: 'b' },
+        { k: 2, v: 'c' },
+      ],
     });
     expect(numeric.groups?.map((g) => g.key)).toEqual(['1', '2']);
     expect(numeric.groups?.map((g) => g.keyValue)).toEqual([1, 2]);
 
     const bool = await resolveDataTable(grouped, {
-      items: [{ k: true, v: 'a' }, { k: false, v: 'b' }],
+      items: [
+        { k: true, v: 'a' },
+        { k: false, v: 'b' },
+      ],
     });
     expect(bool.groups?.map((g) => g.key)).toEqual(['true', 'false']);
 
     const obj = await resolveDataTable(grouped, {
-      items: [{ k: { id: 1 }, v: 'a' }, { k: { id: 1 }, v: 'b' }, { k: { id: 2 }, v: 'c' }],
+      items: [
+        { k: { id: 1 }, v: 'a' },
+        { k: { id: 1 }, v: 'b' },
+        { k: { id: 2 }, v: 'c' },
+      ],
     });
     // Equal-shaped objects fold into one bucket; a different shape is its own.
     expect(obj.groups).toHaveLength(2);
@@ -450,12 +455,10 @@ describe('resolveBinding — diagnostics (E2-S6)', () => {
   });
 
   it('emits a missing-value warning (with location) when the path resolves to nothing', async () => {
-    const res = await resolveBinding(
-      { expr: 'nope', fallback: 'N/A' },
-      {},
-      undefined,
-      { elementId: 'el_1', role: 'element' },
-    );
+    const res = await resolveBinding({ expr: 'nope', fallback: 'N/A' }, {}, undefined, {
+      elementId: 'el_1',
+      role: 'element',
+    });
     expect(res.formatted).toBe('N/A');
     expect(res.error).toBeUndefined();
     const d = only(res.diagnostics ?? [], 'missing-value');
@@ -465,7 +468,10 @@ describe('resolveBinding — diagnostics (E2-S6)', () => {
   });
 
   it('emits a format-mismatch warning when a present value is the wrong type', async () => {
-    const res = await resolveBinding({ expr: 'amount', format: 'currency:USD' }, { amount: 'oops' });
+    const res = await resolveBinding(
+      { expr: 'amount', format: 'currency:USD' },
+      { amount: 'oops' },
+    );
     expect(res.formatted).toBe('');
     const d = only(res.diagnostics ?? [], 'format-mismatch');
     expect(d.severity).toBe('warning');
@@ -521,12 +527,24 @@ describe('resolveElement — diagnostics (E2-S6)', () => {
 describe('resolveDataTable — diagnostics (E2-S6)', () => {
   it('aggregates per-cell warnings with row/column locations; errors stays the error subset', async () => {
     const table = makeTable({
-      columns: [{ key: 'amt', header: 'Amount', cell: { expr: '$.amount', format: 'currency:USD' }, widthMm: 40 }],
+      columns: [
+        {
+          key: 'amt',
+          header: 'Amount',
+          cell: { expr: '$.amount', format: 'currency:USD' },
+          widthMm: 40,
+        },
+      ],
     });
     const res = await resolveDataTable(table, { items: [{ amount: 10 }, {}, { amount: 'bad' }] });
 
     const missing = only(res.diagnostics, 'missing-value');
-    expect(missing.location).toEqual({ elementId: 'el_t', columnKey: 'amt', rowIndex: 1, role: 'cell' });
+    expect(missing.location).toEqual({
+      elementId: 'el_t',
+      columnKey: 'amt',
+      rowIndex: 1,
+      role: 'cell',
+    });
     const mismatch = only(res.diagnostics, 'format-mismatch');
     expect(mismatch.location?.rowIndex).toBe(2);
     // Both are warnings, so the back-compat errors list stays empty.
@@ -546,7 +564,11 @@ describe('resolveDataTable — diagnostics (E2-S6)', () => {
         {
           groupBy: '$.region',
           header: { label: { expr: '$.missingLabel' } },
-          footer: { aggregates: [{ columnKey: 'amt', binding: { expr: '$sum($.amount)', format: 'currency:US' } }] },
+          footer: {
+            aggregates: [
+              { columnKey: 'amt', binding: { expr: '$sum($.amount)', format: 'currency:US' } },
+            ],
+          },
         },
       ],
       columns: [{ key: 'amt', header: 'Amount', cell: { expr: '$.amount' }, widthMm: 40 }],
@@ -587,7 +609,9 @@ describe('partial data (E2-S6) — values where present, fallback elsewhere', ()
     const customer = goldenInvoiceTemplate.body.elements.find((e) => e.id === 'el_inv_customer');
     const res = await resolveElement(customer as TemplateElement, data);
     expect(res?.formatted).toBe(''); // fallback, no crash
-    expect(only(res?.diagnostics ?? [], 'missing-value').location?.elementId).toBe('el_inv_customer');
+    expect(only(res?.diagnostics ?? [], 'missing-value').location?.elementId).toBe(
+      'el_inv_customer',
+    );
   });
 
   it('falls back on the one missing amount cell but renders the rest, and the grand total skips it', async () => {
@@ -602,11 +626,177 @@ describe('partial data (E2-S6) — values where present, fallback elsewhere', ()
     // The one warning is for the missing cell; nothing crashed and no hard errors.
     const report = summarizeDiagnostics(res.diagnostics);
     expect(report.hasErrors).toBe(false);
-    expect(report.warnings.some((w) => w.code === 'missing-value' && w.location?.rowIndex === 1)).toBe(
-      true,
-    );
+    expect(
+      report.warnings.some((w) => w.code === 'missing-value' && w.location?.rowIndex === 1),
+    ).toBe(true);
 
     // $sum skips the missing field, so the grand total is the sum of the present amounts.
     expect(agg(res.columnFooters, 'amt').value.raw).toBe(960 + 600);
+  });
+});
+
+describe('resolveDataTable — top-level array Data JSON ($)', () => {
+  it('resolves detail rows, grand totals, and groups when Data JSON is a root array', async () => {
+    const rootArrayData = [
+      { description: 'Widget', amount: 10, category: 'Hardware' },
+      { description: 'Gadget', amount: 25, category: 'Hardware' },
+      { description: 'Manual', amount: 5, category: 'Docs' },
+    ];
+    const table = makeTable({
+      source: { arrayExpr: '$' },
+      columns: [
+        {
+          key: 'desc',
+          header: 'Description',
+          cell: { expr: '$.description' },
+          footer: { expr: '$count($)' },
+          widthMm: 60,
+        },
+        {
+          key: 'amt',
+          header: 'Amount',
+          cell: { expr: '$.amount', format: 'currency:USD' },
+          footer: { expr: '$sum($.amount)', format: 'currency:USD' },
+          widthMm: 40,
+        },
+      ],
+      groups: [
+        {
+          groupBy: '$.category',
+          footer: {
+            aggregates: [
+              { columnKey: 'amt', binding: { expr: '$sum($.amount)', format: 'currency:USD' } },
+            ],
+          },
+        },
+      ],
+    });
+
+    const res = await resolveDataTable(table, rootArrayData);
+    expect(res.errors).toEqual([]);
+    expect(res.rows).toHaveLength(3);
+    expect(cell(res.rows[0], 'desc').value.formatted).toBe('Widget');
+    expect(cell(res.rows[1], 'amt').value.formatted).toBe('$25.00');
+    expect(agg(res.columnFooters, 'desc').value.formatted).toBe('3');
+    expect(agg(res.columnFooters, 'amt').value.formatted).toBe('$40.00');
+    expect(res.groups).toHaveLength(2);
+    expect(res.groups?.[0].key).toBe('Hardware');
+    expect(agg(res.groups?.[0].footer?.aggregates ?? [], 'amt').value.formatted).toBe('$35.00');
+  });
+});
+
+describe('resolveChart — static dataPoints and JSON source bindings', () => {
+  const baseChart: ChartElement = {
+    id: 'el_chart_1',
+    type: 'chart',
+    chartType: 'bar',
+    title: 'Quarterly Revenue',
+    palette: 'indigo',
+    showLegend: true,
+    showValues: true,
+    showGrid: true,
+    frame: { xMm: 15, yMm: 20, wMm: 120, hMm: 70 },
+    z: 1,
+    dataPoints: [
+      { label: 'Q1', value: 42 },
+      { label: 'Q2', value: 68 },
+    ],
+  };
+
+  it('resolveElement returns undefined for chart elements (resolved via resolveChart)', async () => {
+    expect(await resolveElement(baseChart, {})).toBeUndefined();
+  });
+
+  it('resolves static dataPoints with optional style.format', async () => {
+    const res = await resolveChart({ ...baseChart, style: { format: 'currency:USD' } }, undefined);
+    expect(res.errors).toEqual([]);
+    expect(res.points).toEqual([
+      { label: 'Q1', value: 42, formattedValue: '$42.00' },
+      { label: 'Q2', value: 68, formattedValue: '$68.00' },
+    ]);
+  });
+
+  it('resolves dynamic JSON array binding over nested object and root array ($)', async () => {
+    const bound: ChartElement = {
+      ...baseChart,
+      source: {
+        arrayExpr: 'invoice.lineItems',
+        categoryExpr: '$.description',
+        valueExpr: '$.amount',
+        valueFormat: 'currency:USD',
+      },
+    };
+    const res = await resolveChart(bound, goldenInvoiceData);
+    expect(res.errors).toEqual([]);
+    expect(res.points).toHaveLength(3);
+    expect(res.points[0]).toEqual({
+      label: 'Design consultation',
+      value: 960,
+      formattedValue: '$960.00',
+    });
+
+    const rootBound: ChartElement = {
+      ...baseChart,
+      source: {
+        arrayExpr: '$',
+        categoryExpr: '$.region',
+        valueExpr: '$.total',
+      },
+    };
+    const rootRes = await resolveChart(rootBound, [
+      { region: 'North', total: '125.5' },
+      { region: 'South', total: 200 },
+    ]);
+    expect(rootRes.points).toEqual([
+      { label: 'North', value: 125.5, formattedValue: '125.5' },
+      { label: 'South', value: 200, formattedValue: '200' },
+    ]);
+  });
+
+  it('falls back to static dataPoints when source is present but data is null/undefined', async () => {
+    const dual: ChartElement = {
+      ...baseChart,
+      source: {
+        arrayExpr: 'invoice.lineItems',
+        categoryExpr: '$.description',
+        valueExpr: '$.amount',
+      },
+    };
+    const res = await resolveChart(dual, undefined);
+    expect(res.points).toHaveLength(2);
+    expect(res.points[0]?.label).toBe('Q1');
+  });
+
+  it('collects diagnostics and skips non-numeric or broken points without throwing', async () => {
+    const badSource: ChartElement = {
+      ...baseChart,
+      dataPoints: undefined,
+      source: {
+        arrayExpr: '1 +',
+        categoryExpr: '$.label',
+        valueExpr: '$.val',
+      },
+    };
+    const broken = await resolveChart(badSource, {});
+    expect(broken.points).toEqual([]);
+    expect(broken.errors).toHaveLength(1);
+
+    const mixed: ChartElement = {
+      ...baseChart,
+      dataPoints: undefined,
+      source: {
+        arrayExpr: 'rows',
+        categoryExpr: '$.label',
+        valueExpr: '$.val',
+      },
+    };
+    const res = await resolveChart(mixed, {
+      rows: [{ label: 'Valid', val: 50 }, { label: 'NonNumeric', val: 'oops' }, { val: 10 }],
+    });
+    expect(res.points).toEqual([
+      { label: 'Valid', value: 50, formattedValue: '50' },
+      { label: '#3', value: 10, formattedValue: '10' },
+    ]);
+    expect(res.diagnostics.some((d) => d.code === 'format-mismatch')).toBe(true);
   });
 });

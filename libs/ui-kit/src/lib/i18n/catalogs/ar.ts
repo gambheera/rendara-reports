@@ -13,6 +13,7 @@ export const AR_MESSAGES: MessageCatalog = {
   'topBar.new': 'جديد',
   'topBar.open': 'فتح…',
   'topBar.importData': 'استيراد البيانات',
+  'topBar.showGrid': 'إظهار الشبكة',
   'topBar.preview': 'معاينة',
   'topBar.export': 'تصدير',
   'topBar.moreActions': 'إجراءات إضافية',

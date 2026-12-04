@@ -13,13 +13,15 @@
  * inline message.
  */
 
-import { compileExpression, type FieldNode } from '@rendara/report-engine';
+import { compileExpression, type FieldKind, type FieldNode } from '@rendara/report-engine';
 import type {
+  ChartDataSource,
   ElementBinding,
   ImageElement,
   TemplateElement,
   TextElement,
 } from '@rendara/report-schema';
+import { setChartSourceArray } from './chart-ops';
 
 /** An element type that carries an {@link ElementBinding} value slot (brief §5). */
 export type BindableElement = TextElement | ImageElement;
@@ -119,16 +121,34 @@ export function withExpr(existing: ElementBinding | undefined, expr: string): El
   return { ...existing, expr: expr.trim() };
 }
 
+/** Patch returned by {@link bindElementToPath} for a bound element, table source, or chart source. */
+export type ElementBindPatch =
+  | { readonly binding: ElementBinding }
+  | { readonly source: { readonly arrayExpr: string } }
+  | { readonly source: ChartDataSource };
+
 /**
- * The `{ binding }` patch that binds a text/image `element` to the field at
- * `path` (drag-to-bind), preserving any existing format/fallback. Returns `null`
- * for a non-bindable element (shape / data table) so the caller can no-op — a
- * field dropped on a shape does nothing.
+ * The patch that binds a text/image `element` to the field at `path` (preserving
+ * any existing format/fallback), or binds a `dataTable` / `chart` `source.arrayExpr`
+ * when an `'array'` field (such as `invoice.lineItems` or `'$'`) is dropped onto it.
+ * Returns `null` for shapes or when a non-array field is dropped on a table/chart.
  */
 export function bindElementToPath(
   element: TemplateElement,
   path: string,
-): { readonly binding: ElementBinding } | null {
+  kind?: FieldKind,
+  sampleRoot?: FieldNode | null,
+): ElementBindPatch | null {
+  if (element.type === 'dataTable') {
+    return kind === 'array' ? { source: { arrayExpr: path.trim() } } : null;
+  }
+  if (element.type === 'chart') {
+    if (kind !== 'array') {
+      return null;
+    }
+    const patch = setChartSourceArray(element, path, sampleRoot);
+    return patch?.source ? { source: patch.source } : null;
+  }
   if (!isBindable(element)) {
     return null;
   }

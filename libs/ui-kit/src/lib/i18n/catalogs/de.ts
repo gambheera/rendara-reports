@@ -12,6 +12,7 @@ export const DE_MESSAGES: MessageCatalog = {
   'topBar.new': 'Neu',
   'topBar.open': 'Öffnen…',
   'topBar.importData': 'Daten importieren',
+  'topBar.showGrid': 'Raster anzeigen',
   'topBar.preview': 'Vorschau',
   'topBar.export': 'Exportieren',
   'topBar.moreActions': 'Weitere Aktionen',

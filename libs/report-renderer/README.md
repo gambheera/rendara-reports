@@ -37,7 +37,7 @@ and `@rendara/report-schema` (Nx module boundaries).
 
 ## Style isolation & theming (E4-S5)
 
-The viewer renders inside *other people's* apps, so it must neither inherit nor
+The viewer renders inside _other people's_ apps, so it must neither inherit nor
 leak CSS (brief §3/§7). Two modes:
 
 - **Default — `ViewEncapsulation.Emulated`** on `ReportRenderer`/`ReportDocument`.
@@ -66,16 +66,16 @@ safe default. Override any of them on the renderer/surface element (or an ancest
 — inherited custom properties cross the shadow boundary) to re-theme without
 forking:
 
-| Token | Themes |
-| --- | --- |
-| `--rdr-page-background` | page sheet fill fallback (the `background` input still wins) |
-| `--rdr-page-shadow` | page sheet drop-shadow |
-| `--rdr-printable-guide` | printable-area guide outline |
-| `--rdr-page-gap` | gap between stacked pages (continuous layout) |
-| `--rdr-font-family` / `--rdr-text-color` | base report typography |
-| `--rdr-table-header-fill` / `--rdr-table-group-fill` | table header / group-band fills |
-| `--rdr-table-detail-rule` / `--rdr-table-band-rule` / `--rdr-table-total-rule` | table separators / rules |
-| `--rdr-watermark-color` | default watermark text colour (when the config sets none) |
+| Token                                                                          | Themes                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `--rdr-page-background`                                                        | page sheet fill fallback (the `background` input still wins) |
+| `--rdr-page-shadow`                                                            | page sheet drop-shadow                                       |
+| `--rdr-printable-guide`                                                        | printable-area guide outline                                 |
+| `--rdr-page-gap`                                                               | gap between stacked pages (continuous layout)                |
+| `--rdr-font-family` / `--rdr-text-color`                                       | base report typography                                       |
+| `--rdr-table-header-fill` / `--rdr-table-group-fill`                           | table header / group-band fills                              |
+| `--rdr-table-detail-rule` / `--rdr-table-band-rule` / `--rdr-table-total-rule` | table separators / rules                                     |
+| `--rdr-watermark-color`                                                        | default watermark text colour (when the config sets none)    |
 
 `renderer-styles.ts` is the single style source (reset, chrome, tokens) consumed
 by the components, the shadow surface, and the visual fixtures (`RDR_THEME_TOKENS`

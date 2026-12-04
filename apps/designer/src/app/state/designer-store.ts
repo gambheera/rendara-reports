@@ -111,6 +111,12 @@ interface DesignerState {
    * {@link DesignerStore.paginatedDocument}, so there is no separate render path.
    */
   readonly previewMode: boolean;
+  /**
+   * Whether the alignment grid is drawn directly over the page sheet(s) in the
+   * Designer canvas. Pure view-state — never persisted in the Template JSON, never
+   * marks the document dirty, and never appears in Preview Mode, Viewer, Print or PDF.
+   */
+  readonly showPageGrid: boolean;
 }
 
 function initialState(): DesignerState {
@@ -127,6 +133,7 @@ function initialState(): DesignerState {
     sampleData: null,
     resolvedTables: new Map(),
     previewMode: false,
+    showPageGrid: true,
   };
 }
 
@@ -266,10 +273,7 @@ export const DesignerStore = signalStore(
       // Overlay the async-resolved tables over the header-only fallback so every
       // table has an entry (the paginator skips tables it can't find), unbound
       // tables keep their header preview, and bound ones show rows + totals.
-      const resolved = new Map([
-        ...placeholderResolvedTables(template),
-        ...store.resolvedTables(),
-      ]);
+      const resolved = new Map([...placeholderResolvedTables(template), ...store.resolvedTables()]);
       return paginate(template, resolved);
     }),
   })),
@@ -384,6 +388,14 @@ export const DesignerStore = signalStore(
       /** Flips the snapping toggle (E5-S8). View state — not dirty. */
       toggleSnap(): void {
         patchState(store, (state) => ({ snapEnabled: !state.snapEnabled }));
+      },
+      /** Shows or hides the alignment grid overlaid on page sheets. View state — not dirty. */
+      setShowPageGrid(showPageGrid: boolean): void {
+        patchState(store, { showPageGrid });
+      },
+      /** Toggles the on-page alignment grid. View state — not dirty. */
+      togglePageGrid(): void {
+        patchState(store, (state) => ({ showPageGrid: !state.showPageGrid }));
       },
       /**
        * Enters live preview mode (E6-S9): the designer swaps its editing chrome for

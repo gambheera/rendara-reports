@@ -51,6 +51,20 @@ function describeJsonError(error: unknown): string {
 }
 
 /**
+ * Normalizes an introspected `root` for display in the Data tab tree: when the
+ * imported Data JSON is a top-level array (`root.kind === 'array'` at `path === ''`),
+ * expose it as a bindable `'$'` array node so authors see `$ [ ]` and can drag or
+ * filter it just like a named array property. Object and scalar roots are returned
+ * unchanged.
+ */
+export function displayFieldTreeRoot(root: FieldNode): FieldNode {
+  if (root.kind === 'array' && root.path === '') {
+    return { ...root, name: '$', path: '$' };
+  }
+  return root;
+}
+
+/**
  * Filters a field tree to nodes matching `query` (case-insensitive substring of a
  * node's `name` or `path`), **keeping the ancestors** of every match so the tree
  * stays navigable. A node is also kept when any descendant matches. An empty /

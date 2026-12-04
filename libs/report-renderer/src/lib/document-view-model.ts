@@ -26,7 +26,12 @@
  * Node/Playwright serializer context.
  */
 
-import type { PageGeometry, PaginatedDocument, TextDirection } from '@rendara/report-engine';
+import type {
+  PageGeometry,
+  PaginatedDocument,
+  ResolvedChart,
+  TextDirection,
+} from '@rendara/report-engine';
 import type { RendaraTemplate } from '@rendara/report-schema';
 
 import { buildPageViewModel, type PageViewModel, type RenderMode } from './page-view-model';
@@ -207,6 +212,8 @@ export interface DocumentViewOptions {
   readonly template?: RendaraTemplate;
   /** Resolved binding display strings by element id, forwarded to every page. */
   readonly resolvedValues?: ReadonlyMap<string, string>;
+  /** Resolved chart series by element id, forwarded to every page. */
+  readonly resolvedCharts?: ReadonlyMap<string, ResolvedChart>;
   /** CSS colour for every page's sheet fill; forwarded to {@link buildPageViewModel}. */
   readonly background?: string | null;
   /** Render mode (E4-S6), forwarded to every page; `'view'` (default) or `'design'`. */
@@ -256,6 +263,7 @@ export function buildDocumentViewModel(
       background: options?.background,
       template: options?.template,
       resolvedValues: options?.resolvedValues,
+      resolvedCharts: options?.resolvedCharts,
       mode,
       direction: options?.direction,
       // The watermark (E4-S7) is document-level: the engine echoes the render-time

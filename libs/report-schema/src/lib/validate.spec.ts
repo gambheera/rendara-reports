@@ -231,12 +231,34 @@ describe('validate — structural (ajv) errors are specific and path-pointed (E1
 
   it('rejects an invalid/unknown element type discriminant', () => {
     const t = clone();
-    t.body.elements[0].type = 'chart' as never;
+    t.body.elements[0].type = 'unknownWidget' as never;
     const result = validate(t);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(firstFault(result.errors)).toEqual(['body.elements[0].type', 'discriminator']);
     }
+  });
+
+  it('accepts a valid chart element with static dataPoints or JSON source', () => {
+    const t = clone();
+    t.body.elements.push({
+      id: 'el_chart_1',
+      type: 'chart',
+      chartType: 'bar',
+      title: 'Quarterly Revenue',
+      palette: 'indigo',
+      showLegend: true,
+      showValues: true,
+      showGrid: true,
+      frame: { xMm: 15, yMm: 100, wMm: 120, hMm: 70 },
+      z: 10,
+      dataPoints: [
+        { label: 'Q1', value: 42 },
+        { label: 'Q2', value: 68 },
+      ],
+    });
+    const result = validate(t);
+    expect(result.ok).toBe(true);
   });
 
   it('rejects a subtype-specific missing field (dataTable.columns)', () => {

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  goldenCertificateTemplate,
-  type RendaraTemplate,
-} from '@rendara/report-schema';
+import { goldenCertificateTemplate, type RendaraTemplate } from '@rendara/report-schema';
 
 import { layoutStaticPage } from './layout';
 import { mmToPx } from './units';
@@ -12,11 +9,13 @@ import { mmToPx } from './units';
  * each test controls exactly the frames/z/bands under test. The page is A4
  * portrait (210 × 297 mm) with default 20/15 margins.
  */
-function template(bands: Partial<{
-  header: RendaraTemplate['header']['elements'];
-  body: RendaraTemplate['body']['elements'];
-  footer: RendaraTemplate['footer']['elements'];
-}>): RendaraTemplate {
+function template(
+  bands: Partial<{
+    header: RendaraTemplate['header']['elements'];
+    body: RendaraTemplate['body']['elements'];
+    footer: RendaraTemplate['footer']['elements'];
+  }>,
+): RendaraTemplate {
   return {
     schemaVersion: '1.0.0',
     metadata: {
@@ -42,7 +41,7 @@ function template(bands: Partial<{
 function textEl(
   id: string,
   frame: { xMm: number; yMm: number; wMm: number; hMm: number | null },
-  z = 1
+  z = 1,
 ): RendaraTemplate['body']['elements'][number] {
   return { id, type: 'text', frame, text: id, z };
 }
@@ -50,7 +49,7 @@ function textEl(
 describe('layoutStaticPage — frames to absolute px boxes', () => {
   it('converts an mm frame to page-absolute px at the default DPI', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('a', { xMm: 15, yMm: 30, wMm: 80, hMm: 8 })] })
+      template({ body: [textEl('a', { xMm: 15, yMm: 30, wMm: 80, hMm: 8 })] }),
     );
 
     const [a] = layout.elements;
@@ -66,7 +65,7 @@ describe('layoutStaticPage — frames to absolute px boxes', () => {
   it('converts at a custom (print) DPI while mm frames stay fixed', () => {
     const layout = layoutStaticPage(
       template({ body: [textEl('a', { xMm: 15, yMm: 30, wMm: 80, hMm: 8 })] }),
-      300
+      300,
     );
 
     expect(layout.geometry.dpi).toBe(300);
@@ -82,7 +81,7 @@ describe('layoutStaticPage — frames to absolute px boxes', () => {
 
   it('preserves a null (growing) height as hPx: null', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('tbl', { xMm: 15, yMm: 60, wMm: 180, hMm: null })] })
+      template({ body: [textEl('tbl', { xMm: 15, yMm: 60, wMm: 180, hMm: null })] }),
     );
     expect(layout.elements[0].boxPx.hPx).toBeNull();
     expect(layout.elements[0].frameMm.hMm).toBeNull();
@@ -98,7 +97,7 @@ describe('layoutStaticPage — z-order', () => {
           textEl('back', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 0),
           textEl('mid', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 2),
         ],
-      })
+      }),
     );
     expect(layout.elements.map((e) => e.id)).toEqual(['back', 'mid', 'top']);
   });
@@ -112,15 +111,10 @@ describe('layoutStaticPage — z-order', () => {
           textEl('b2', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 1),
         ],
         footer: [textEl('f', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 1)],
-      })
+      }),
     );
     expect(layout.elements.map((e) => e.id)).toEqual(['h', 'b1', 'b2', 'f']);
-    expect(layout.elements.map((e) => e.band)).toEqual([
-      'header',
-      'body',
-      'body',
-      'footer',
-    ]);
+    expect(layout.elements.map((e) => e.band)).toEqual(['header', 'body', 'body', 'footer']);
     // document order is recorded per band
     expect(layout.elements.map((e) => e.order)).toEqual([0, 0, 1, 0]);
   });
@@ -130,7 +124,7 @@ describe('layoutStaticPage — z-order', () => {
       template({
         header: [textEl('h', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 9)],
         body: [textEl('b', { xMm: 0, yMm: 0, wMm: 10, hMm: 10 }, 1)],
-      })
+      }),
     );
     expect(layout.elements.map((e) => e.id)).toEqual(['b', 'h']);
   });
@@ -139,7 +133,7 @@ describe('layoutStaticPage — z-order', () => {
 describe('layoutStaticPage — clipping rules', () => {
   it('leaves a fully-contained element unclipped', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('a', { xMm: 15, yMm: 30, wMm: 80, hMm: 8 })] })
+      template({ body: [textEl('a', { xMm: 15, yMm: 30, wMm: 80, hMm: 8 })] }),
     );
     const [a] = layout.elements;
     expect(a.overflowsPage).toBe(false);
@@ -150,7 +144,7 @@ describe('layoutStaticPage — clipping rules', () => {
     // 10 mm sits inside the 10 mm page edge but outside the 15 mm printable area;
     // it must survive (this is the certificate-border case).
     const layout = layoutStaticPage(
-      template({ body: [textEl('border', { xMm: 10, yMm: 10, wMm: 190, hMm: 277 })] })
+      template({ body: [textEl('border', { xMm: 10, yMm: 10, wMm: 190, hMm: 277 })] }),
     );
     const [b] = layout.elements;
     expect(b.overflowsPage).toBe(false);
@@ -160,7 +154,7 @@ describe('layoutStaticPage — clipping rules', () => {
   it('clips a partially off-page element to the page intersection', () => {
     // Page is 210 mm wide; this box runs 150..250 mm, so it clips at 210.
     const layout = layoutStaticPage(
-      template({ body: [textEl('wide', { xMm: 150, yMm: 30, wMm: 100, hMm: 8 })] })
+      template({ body: [textEl('wide', { xMm: 150, yMm: 30, wMm: 100, hMm: 8 })] }),
     );
     const [w] = layout.elements;
     expect(w.overflowsPage).toBe(true);
@@ -175,7 +169,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('clips an element straddling the top edge', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('high', { xMm: 15, yMm: -5, wMm: 80, hMm: 20 })] })
+      template({ body: [textEl('high', { xMm: 15, yMm: -5, wMm: 80, hMm: 20 })] }),
     );
     const [h] = layout.elements;
     expect(h.overflowsPage).toBe(true);
@@ -190,7 +184,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('clips an element straddling the left edge', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('left', { xMm: -10, yMm: 30, wMm: 40, hMm: 8 })] })
+      template({ body: [textEl('left', { xMm: -10, yMm: 30, wMm: 40, hMm: 8 })] }),
     );
     const [l] = layout.elements;
     expect(l.overflowsPage).toBe(true);
@@ -206,7 +200,7 @@ describe('layoutStaticPage — clipping rules', () => {
   it('clips an element straddling the bottom edge', () => {
     // Page is 297 mm tall; this box runs 290..310 mm, clipping at 297.
     const layout = layoutStaticPage(
-      template({ body: [textEl('low', { xMm: 15, yMm: 290, wMm: 80, hMm: 20 })] })
+      template({ body: [textEl('low', { xMm: 15, yMm: 290, wMm: 80, hMm: 20 })] }),
     );
     const [l] = layout.elements;
     expect(l.overflowsPage).toBe(true);
@@ -220,7 +214,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('clips a null-height element straddling the top edge to yPx 0', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('tbl', { xMm: 15, yMm: -5, wMm: 100, hMm: null })] })
+      template({ body: [textEl('tbl', { xMm: 15, yMm: -5, wMm: 100, hMm: null })] }),
     );
     const [t] = layout.elements;
     expect(t.overflowsPage).toBe(true);
@@ -234,7 +228,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('reports clippedPx: null for an element wholly off the sheet', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('gone', { xMm: 300, yMm: 30, wMm: 20, hMm: 8 })] })
+      template({ body: [textEl('gone', { xMm: 300, yMm: 30, wMm: 20, hMm: 8 })] }),
     );
     const [g] = layout.elements;
     expect(g.overflowsPage).toBe(true);
@@ -247,9 +241,15 @@ describe('layoutStaticPage — clipping rules', () => {
     const layout = layoutStaticPage(
       template({
         body: [
-          { id: 'rule', type: 'shape', shape: 'line', frame: { xMm: 15, yMm: 60, wMm: 180, hMm: 0 }, z: 0 },
+          {
+            id: 'rule',
+            type: 'shape',
+            shape: 'line',
+            frame: { xMm: 15, yMm: 60, wMm: 180, hMm: 0 },
+            z: 0,
+          },
         ],
-      })
+      }),
     );
     const [rule] = layout.elements;
     expect(rule.overflowsPage).toBe(false);
@@ -263,7 +263,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('clips a null-height element horizontally and at the top, leaving hPx null', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('tbl', { xMm: 150, yMm: 30, wMm: 100, hMm: null })] })
+      template({ body: [textEl('tbl', { xMm: 150, yMm: 30, wMm: 100, hMm: null })] }),
     );
     const [t] = layout.elements;
     // overflow considers only known edges (x/width/top); width overflows here.
@@ -278,7 +278,7 @@ describe('layoutStaticPage — clipping rules', () => {
 
   it('returns clippedPx: null for a null-height element below the sheet', () => {
     const layout = layoutStaticPage(
-      template({ body: [textEl('tbl', { xMm: 15, yMm: 400, wMm: 100, hMm: null })] })
+      template({ body: [textEl('tbl', { xMm: 15, yMm: 400, wMm: 100, hMm: null })] }),
     );
     expect(layout.elements[0].clippedPx).toBeNull();
   });

@@ -1,17 +1,23 @@
 import { Component, ViewEncapsulation, computed, effect, inject, signal } from '@angular/core';
 import { CdkDrag, CdkDragHandle, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import type {
+  ChartElement,
+  ChartKind,
+  ChartPalette,
   ColumnAlign,
   DataTableColumn,
   DataTableElement,
   ElementBinding,
+  ElementStyle,
   FontWeight,
   Frame,
+  HorizontalAlign,
   ImageElement,
   ImageFit,
   LineStyle,
   ShapeElement,
   TextElement,
+  VerticalAlign,
 } from '@rendara/report-schema';
 import { IMAGE_FITS } from '@rendara/report-schema';
 import { sanitizeImageUrl } from '@rendara/report-renderer';
@@ -26,18 +32,44 @@ import {
   type BindableElement,
 } from '../../state/binding-ops';
 import {
+  ALL_FONT_FAMILIES,
+  BORDER_PLACEMENT_OPTIONS,
   DEFAULT_FILL_COLOR,
+  DEFAULT_TEXT_FILL_COLOR,
+  FONT_FAMILY_GROUPS,
+  FONT_WEIGHT_OPTIONS,
+  TEXT_COLOR_SWATCHES,
+  TEXT_TYPE_PRESETS,
+  applyTextTypePreset,
+  detectTextType,
   effectiveFill,
   effectiveFont,
+  effectiveFontWeightValue,
   effectiveImageFit,
+  effectivePadding,
   effectiveStroke,
+  effectiveTextAlign,
+  effectiveTextBorder,
+  effectiveTextColor,
   imageUploadError,
+  isItalicFont,
+  optionValueToFontWeight,
   patchFrameField,
   patchStrokeWidth,
   setShapeFill,
   setShapeStroke,
+  setTextBorder,
+  setTextColor,
   setTextFont,
+  setTextHorizontalAlign,
+  setTextItalic,
+  setTextPaddingSide,
+  setTextVerticalAlign,
+  type BorderPlacement,
+  type FontFamilyGroup,
   type FrameField,
+  type PaddingSide,
+  type TextTypeId,
 } from '../../state/element-props';
 import {
   addTableColumn,
@@ -66,25 +98,48 @@ import {
   setTableSource,
   type AggregateFn,
 } from '../../state/table-binding-ops';
-
-/** A curated set of font families offered in the Text section's family picker. */
-const FONT_FAMILIES = [
-  'Inter',
-  'Arial',
-  'Helvetica',
-  'Times New Roman',
-  'Georgia',
-  'Courier New',
-] as const;
+import {
+  CHART_PALETTE_OPTIONS,
+  CHART_TYPE_OPTIONS,
+  addChartDatum,
+  removeChartDatum,
+  setChartCategoryExpr,
+  setChartDataMode,
+  setChartPalette,
+  setChartShowGrid,
+  setChartShowLegend,
+  setChartShowValues,
+  setChartSourceArray,
+  setChartTitle,
+  setChartType,
+  setChartValueExpr,
+  setChartValueFormat,
+  updateChartDatumLabel,
+  updateChartDatumValue,
+} from '../../state/chart-ops';
 
 /** The line styles offered in the Shape section's stroke-style picker (mirrors {@link LineStyle}). */
 const STROKE_STYLES: readonly LineStyle[] = ['solid', 'dashed', 'dotted', 'double', 'none'];
+
+/** Visible line styles offered in the Text Appearance section's border-style picker. */
+const BORDER_LINE_STYLES: readonly Exclude<LineStyle, 'none'>[] = [
+  'solid',
+  'dashed',
+  'dotted',
+  'double',
+];
+
+/** Horizontal alignments offered in the Text section's alignment control. */
+const HORIZONTAL_ALIGNS: readonly HorizontalAlign[] = ['left', 'center', 'right', 'justify'];
+
+/** Vertical alignments offered in the Text section's alignment control. */
+const VERTICAL_ALIGNS: readonly VerticalAlign[] = ['top', 'middle', 'bottom'];
 
 /** The column alignments offered in the Table section's Align segmented control. */
 const COLUMN_ALIGNS: readonly ColumnAlign[] = ['left', 'center', 'right'];
 
 /** The collapsible Properties sections (one per element kind, plus generic Layout / Data Binding). */
-type Section = 'layout' | 'text' | 'shape' | 'image' | 'table' | 'binding';
+type Section = 'layout' | 'text' | 'appearance' | 'shape' | 'image' | 'table' | 'chart' | 'binding';
 
 /**
  * Right-hand Properties panel (E5-S1 shell → wired in E6-S1). It is the
@@ -92,8 +147,11 @@ type Section = 'layout' | 'text' | 'shape' | 'image' | 'table' | 'binding';
  *
  *  - **nothing selected** → the "select an element" empty state;
  *  - **one element** → a generic **Layout** section (frame X/Y/W/H in mm) plus,
- *    for a text element, a **Text** section (literal content, font family, size,
- *    Reg/Bold weight); for a shape, a **Shape** section (stroke style/width/colour
+ *    for a text element, a **Text** section (semantic type preset, literal content,
+ *    grouped font families, size, weight tier, Reg/Bold/Italic, foreground colour +
+ *    swatches, horizontal/vertical alignment) and an **Appearance** section
+ *    (background fill, border rules, 4-side padding); for a shape, a **Shape**
+ *    section (stroke style/width/colour
  *    and an optional interior fill — E6-S2; fill is hidden for a line); or for an
  *    image, an **Image** section (source URL or upload + fit mode — E6-S3, with the
  *    same {@link sanitizeImageUrl} safety check the renderer applies); or for a data
@@ -111,8 +169,7 @@ type Section = 'layout' | 'text' | 'shape' | 'image' | 'table' | 'binding';
  *
  * The per-field guards and the override→default font resolution live in the pure
  * `element-props`/`table-ops`/`table-binding-ops` helpers; this component only binds
- * them to the DOM. The full dynamic per-type panel framework, style editors (colour/
- * border/fill/padding) and multi-select editing are E6-S5. Table **data binding**
+ * them to the DOM. Table **data binding**
  * (E6-S8) — the bound array source, per-column cell expressions + format, and
  * column-footer / per-group aggregates — lives in the Table section alongside the
  * E6-S4 structure editors and previews live against the imported sample data.
@@ -129,12 +186,20 @@ export class PropertiesPanel {
   private readonly store = inject(DesignerStore);
   private readonly previewSvc = inject(BindingPreviewService);
 
-  protected readonly fontFamilies = FONT_FAMILIES;
+  protected readonly textTypePresets = TEXT_TYPE_PRESETS;
+  protected readonly fontWeightOptions = FONT_WEIGHT_OPTIONS;
+  protected readonly textColorSwatches = TEXT_COLOR_SWATCHES;
+  protected readonly horizontalAligns = HORIZONTAL_ALIGNS;
+  protected readonly verticalAligns = VERTICAL_ALIGNS;
+  protected readonly borderPlacements = BORDER_PLACEMENT_OPTIONS;
+  protected readonly borderLineStyles = BORDER_LINE_STYLES;
   protected readonly strokeStyles = STROKE_STYLES;
   protected readonly imageFits = IMAGE_FITS;
   protected readonly columnAligns = COLUMN_ALIGNS;
   protected readonly formatOptions = FORMAT_OPTIONS;
   protected readonly aggregateFunctions = AGGREGATE_FUNCTIONS;
+  protected readonly chartTypeOptions = CHART_TYPE_OPTIONS;
+  protected readonly chartPaletteOptions = CHART_PALETTE_OPTIONS;
 
   /** The single selected element being edited, or `undefined` for none / multi. */
   protected readonly element = computed(() =>
@@ -146,6 +211,18 @@ export class PropertiesPanel {
   protected readonly textElement = computed<TextElement | undefined>(() => {
     const el = this.element();
     return el?.type === 'text' ? el : undefined;
+  });
+
+  /** True when exactly one chart element is selected — gates the Chart section. */
+  protected readonly chartElement = computed<ChartElement | undefined>(() => {
+    const el = this.element();
+    return el?.type === 'chart' ? el : undefined;
+  });
+
+  /** Selected element when it supports box Appearance (fill, border, padding): text or chart. */
+  protected readonly boxAppearanceElement = computed<TextElement | ChartElement | undefined>(() => {
+    const el = this.element();
+    return el?.type === 'text' || el?.type === 'chart' ? el : undefined;
   });
 
   /** True when exactly one shape element is selected — gates the Shape section. */
@@ -354,21 +431,94 @@ export class PropertiesPanel {
     return el ? effectiveFont(el, this.store.page().defaultFont) : undefined;
   });
 
-  /** Font-family options, ensuring the document default family is always offered. */
-  protected readonly familyOptions = computed<readonly string[]>(() => {
-    const fallback = this.store.page().defaultFont.family;
-    return FONT_FAMILIES.includes(fallback as (typeof FONT_FAMILIES)[number])
-      ? FONT_FAMILIES
-      : [fallback, ...FONT_FAMILIES];
+  /** Grouped font-family options, ensuring a custom document default family is always offered. */
+  protected readonly fontFamilyGroups = computed<readonly FontFamilyGroup[]>(
+    (): readonly FontFamilyGroup[] => {
+      const fallback = this.store.page().defaultFont.family;
+      return ALL_FONT_FAMILIES.includes(fallback)
+        ? FONT_FAMILY_GROUPS
+        : [{ label: 'Document', families: [fallback] }, ...FONT_FAMILY_GROUPS];
+    },
+  );
+
+  /** Detected semantic typography preset (`title`, `h1`, …, `paragraph`, or `'custom'`). */
+  protected readonly textType = computed<TextTypeId | 'custom'>(() => {
+    const el = this.textElement();
+    return el ? detectTextType(el, this.store.page().defaultFont) : 'paragraph';
   });
+
+  /** Resolved font-weight select value (`'300'`..`'800'`, `'normal'`, `'bold'`). */
+  protected readonly fontWeightValue = computed(() =>
+    effectiveFontWeightValue(this.textElement()?.style),
+  );
+
+  /** Whether the selected text element renders in italic. */
+  protected readonly fontItalic = computed(() => isItalicFont(this.textElement()?.style));
+
+  /** Resolved foreground colour (`value` for text input, `pickerHex` for native colour picker). */
+  protected readonly textColor = computed(() => effectiveTextColor(this.textElement()?.style));
+
+  /** Resolved horizontal + vertical alignment for the selected text element. */
+  protected readonly textAlign = computed(() => effectiveTextAlign(this.textElement()?.style));
+
+  /** Background fill colour of the selected text/chart box, or `null` when transparent. */
+  protected readonly textFill = computed<string | null>(() => {
+    const el = this.boxAppearanceElement();
+    return el ? effectiveFill(el.style) : null;
+  });
+
+  /** True when the selected text/chart box paints an interior background fill. */
+  protected readonly hasTextFill = computed(() => this.textFill() !== null);
+
+  /** Resolved border configuration of the selected text/chart box. */
+  protected readonly textBorder = computed(() =>
+    effectiveTextBorder(this.boxAppearanceElement()?.style),
+  );
+
+  /** Resolved 4-side inner padding (mm) of the selected text/chart box. */
+  protected readonly textPadding = computed(() =>
+    effectivePadding(this.boxAppearanceElement()?.style),
+  );
+
+  // --- Chart properties & binding -------------------------------------------
+
+  protected readonly chartDataMode = computed<'static' | 'bound'>(() =>
+    this.chartElement()?.source ? 'bound' : 'static',
+  );
+
+  protected readonly chartRowFieldPaths = computed<readonly string[]>(() => {
+    const data = this.store.sampleData();
+    const ch = this.chartElement();
+    return data && ch?.source ? collectRowFieldPaths(data.root, ch.source.arrayExpr) : [];
+  });
+
+  protected readonly chartResolvedCount = computed<number | null>(() => {
+    const ch = this.chartElement();
+    if (!ch?.source || !this.hasSampleData()) {
+      return null;
+    }
+    return this.previewSvc.resolvedCharts().get(ch.id)?.points.length ?? 0;
+  });
+
+  protected readonly chartArrayError = computed(() =>
+    expressionError(this.chartElement()?.source?.arrayExpr ?? ''),
+  );
+  protected readonly chartCategoryError = computed(() =>
+    expressionError(this.chartElement()?.source?.categoryExpr ?? ''),
+  );
+  protected readonly chartValueError = computed(() =>
+    expressionError(this.chartElement()?.source?.valueExpr ?? ''),
+  );
 
   /** Which sections are collapsed (all open by default). */
   private readonly collapsed = signal<Readonly<Record<Section, boolean>>>({
     layout: false,
     text: false,
+    appearance: false,
     shape: false,
     image: false,
     table: false,
+    chart: false,
     binding: false,
   });
 
@@ -437,6 +587,23 @@ export class PropertiesPanel {
     }
   }
 
+  /** Applies a semantic typography preset (`Title`, `Heading 1`, `Paragraph`, …) in one undo step. */
+  protected onTextType(value: string): void {
+    if (value === 'custom') {
+      return;
+    }
+    const el = this.textElement();
+    if (!el) {
+      return;
+    }
+    const patch = applyTextTypePreset(el, value as TextTypeId, this.store.page().defaultFont);
+    if (patch !== null) {
+      this.store.beginInteraction();
+      this.store.updateElement(el.id, patch);
+      this.store.endInteraction();
+    }
+  }
+
   /** Sets the text element's font size (pt); a blank/invalid value is ignored. Coalesced via focus/blur. */
   protected onSize(value: number): void {
     if (Number.isFinite(value) && value > 0) {
@@ -452,6 +619,279 @@ export class PropertiesPanel {
   /** Sets the text element's weight to bold or normal — the Reg/Bold toggle (one undo step). */
   protected onWeight(weight: FontWeight): void {
     this.commitFont({ weight });
+  }
+
+  /** Sets a fine-grained weight tier (`300`..`800`, `'normal'`, `'bold'`) from the Weight tier select. */
+  protected onWeightSelect(value: string): void {
+    this.commitFont({ weight: optionValueToFontWeight(value) });
+  }
+
+  /** Toggles italic slant on the selected text element (one undo step). */
+  protected onToggleItalic(): void {
+    const el = this.textElement();
+    if (el) {
+      this.commitTextStyle(setTextItalic(el.style, !isItalicFont(el.style)));
+    }
+  }
+
+  /** Sets the foreground text colour from a swatch or colour picker (one discrete undo step). */
+  protected onTextColorCommit(color: string): void {
+    const el = this.textElement();
+    if (el) {
+      this.commitTextStyle(setTextColor(el.style, color));
+    }
+  }
+
+  /** Edits the foreground text colour while typing in the hex/colour text box (coalesced via focus/blur). */
+  protected onTextColorEdit(color: string): void {
+    const el = this.textElement();
+    if (el) {
+      this.store.updateElement(el.id, { style: setTextColor(el.style, color) });
+    }
+  }
+
+  /** Sets horizontal text alignment (`left`, `center`, `right`, `justify`) — one undo step. */
+  protected onHorizontalAlign(align: HorizontalAlign): void {
+    const el = this.textElement();
+    if (el) {
+      this.commitTextStyle(setTextHorizontalAlign(el.style, align));
+    }
+  }
+
+  /** Sets vertical text alignment (`top`, `middle`, `bottom`) — one undo step. */
+  protected onVerticalAlign(align: VerticalAlign): void {
+    const el = this.textElement();
+    if (el) {
+      this.commitTextStyle(setTextVerticalAlign(el.style, align));
+    }
+  }
+
+  /** Toggles background fill on a text/chart box (`DEFAULT_TEXT_FILL_COLOR` when enabled, omitted when off). */
+  protected onTextFillToggle(enabled: boolean): void {
+    const el = this.boxAppearanceElement();
+    if (el) {
+      this.commitTextStyle(setShapeFill(el.style, enabled ? DEFAULT_TEXT_FILL_COLOR : undefined));
+    }
+  }
+
+  /** Sets the background fill colour of a text/chart box — one undo step. */
+  protected onTextFillColor(color: string): void {
+    const el = this.boxAppearanceElement();
+    if (el) {
+      this.commitTextStyle(setShapeFill(el.style, color));
+    }
+  }
+
+  /** Sets the box border placement (`none`, `all`, `bottom`, `left`, `topBottom`) — one undo step. */
+  protected onTextBorderPlacement(placement: BorderPlacement): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    const style = setTextBorder(el.style, { placement });
+    if (style !== null) {
+      this.commitTextStyle(style);
+    }
+  }
+
+  /** Sets the box border line style (`solid`, `dashed`, `dotted`, `double`) — one undo step. */
+  protected onTextBorderStyle(lineStyle: Exclude<LineStyle, 'none'>): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    const style = setTextBorder(el.style, { lineStyle });
+    if (style !== null) {
+      this.commitTextStyle(style);
+    }
+  }
+
+  /** Sets the box border width (mm), coalesced via focus/blur. */
+  protected onTextBorderWidth(widthMm: number): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    const style = setTextBorder(el.style, { widthMm });
+    if (style !== null) {
+      this.store.updateElement(el.id, { style });
+    }
+  }
+
+  /** Sets the box border colour — one undo step. */
+  protected onTextBorderColor(color: string): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    const style = setTextBorder(el.style, { color });
+    if (style !== null) {
+      this.commitTextStyle(style);
+    }
+  }
+
+  /** Sets one padding side (`top`, `right`, `bottom`, `left`) in mm, coalesced via focus/blur. */
+  protected onTextPadding(side: PaddingSide, valueMm: number): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    const style = setTextPaddingSide(el.style, side, valueMm);
+    if (style !== null) {
+      this.store.updateElement(el.id, { style });
+    }
+  }
+
+  /** Commits an updated `ElementStyle` on the selected text/chart element as one discrete undo step. */
+  private commitTextStyle(style: ElementStyle): void {
+    const el = this.boxAppearanceElement();
+    if (!el) {
+      return;
+    }
+    this.store.beginInteraction();
+    this.store.updateElement(el.id, { style });
+    this.store.endInteraction();
+  }
+
+  // --- Chart actions --------------------------------------------------------
+
+  protected onChartType(chartType: ChartKind): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartType(ch, chartType));
+    }
+  }
+
+  protected onChartTitle(title: string): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.store.updateElement(ch.id, setChartTitle(ch, title));
+    }
+  }
+
+  protected onChartPalette(palette: ChartPalette): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartPalette(ch, palette));
+    }
+  }
+
+  protected onChartShowLegend(checked: boolean): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartShowLegend(ch, checked));
+    }
+  }
+
+  protected onChartShowValues(checked: boolean): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartShowValues(ch, checked));
+    }
+  }
+
+  protected onChartShowGrid(checked: boolean): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartShowGrid(ch, checked));
+    }
+  }
+
+  protected onChartDataMode(mode: 'static' | 'bound'): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, setChartDataMode(ch, mode, this.store.sampleData()?.root));
+    }
+  }
+
+  protected onAddChartDatum(): void {
+    const ch = this.chartElement();
+    if (ch) {
+      this.commitChart(ch.id, addChartDatum(ch));
+    }
+  }
+
+  protected onChartDatumLabel(index: number, label: string): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = updateChartDatumLabel(ch, index, label);
+    if (patch !== null) {
+      this.store.updateElement(ch.id, patch);
+    }
+  }
+
+  protected onChartDatumValue(index: number, value: number): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = updateChartDatumValue(ch, index, value);
+    if (patch !== null) {
+      this.store.updateElement(ch.id, patch);
+    }
+  }
+
+  protected onRemoveChartDatum(index: number): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = removeChartDatum(ch, index);
+    if (patch !== null) {
+      this.commitChart(ch.id, patch);
+    }
+  }
+
+  protected onChartSourceArray(expr: string): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = setChartSourceArray(ch, expr, this.store.sampleData()?.root);
+    if (patch !== null) {
+      this.store.updateElement(ch.id, patch);
+    }
+  }
+
+  protected onChartCategoryExpr(expr: string): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = setChartCategoryExpr(ch, expr);
+    if (patch !== null) {
+      this.store.updateElement(ch.id, patch);
+    }
+  }
+
+  protected onChartValueExpr(expr: string): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = setChartValueExpr(ch, expr);
+    if (patch !== null) {
+      this.store.updateElement(ch.id, patch);
+    }
+  }
+
+  protected onChartValueFormat(format: string): void {
+    const ch = this.chartElement();
+    if (!ch) {
+      return;
+    }
+    const patch = setChartValueFormat(ch, format === '' ? null : format);
+    if (patch !== null) {
+      this.commitChart(ch.id, patch);
+    }
+  }
+
+  private commitChart(id: string, changes: Partial<ChartElement>): void {
+    this.store.beginInteraction();
+    this.store.updateElement(id, changes);
+    this.store.endInteraction();
   }
 
   /** Merges a font patch into the selected text element's style, within the open transaction. */

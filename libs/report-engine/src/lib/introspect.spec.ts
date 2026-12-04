@@ -129,11 +129,7 @@ describe('introspect — arrays of objects (table sources)', () => {
 describe('introspect — ragged arrays', () => {
   it('unions keys across elements and flags missing ones optional', () => {
     const { root } = introspect({
-      rows: [
-        { a: 1, b: 2 },
-        { a: 3, c: 4 },
-        { a: 5 },
-      ],
+      rows: [{ a: 1, b: 2 }, { a: 3, c: 4 }, { a: 5 }],
     });
     const el = element(child(root, 'rows'));
 
@@ -187,7 +183,12 @@ describe('introspect — scalar, empty, and mixed arrays', () => {
   });
 
   it('resolves an array of arrays to an array element', () => {
-    const { root } = introspect({ matrix: [[1, 2], [3, 4]] });
+    const { root } = introspect({
+      matrix: [
+        [1, 2],
+        [3, 4],
+      ],
+    });
     const el = element(child(root, 'matrix'));
     expect(el.kind).toBe('array');
     expect(element(el).scalarType).toBe('number');
@@ -240,9 +241,7 @@ describe('introspect — limits keep the walk responsive', () => {
   });
 
   it('samples only arraySampleSize elements to infer the shape', () => {
-    const rows = Array.from({ length: 50 }, (_, i) =>
-      i < 49 ? { a: i } : { a: i, late: true },
-    );
+    const rows = Array.from({ length: 50 }, (_, i) => (i < 49 ? { a: i } : { a: i, late: true }));
     const { root, truncated } = introspect({ rows }, { arraySampleSize: 10 });
     const el = element(child(root, 'rows'));
     // the 'late' key only appears past the sample window, so it is not seen
@@ -268,10 +267,7 @@ describe('introspect — limits keep the walk responsive', () => {
 
   it('stops creating array-element fields when the node budget runs out', () => {
     // Root(1) + rows array(2) + element(3) leaves room for ~2 fields before cap.
-    const { truncated } = introspect(
-      { rows: [{ a: 1, b: 2, c: 3, d: 4 }] },
-      { maxNodes: 5 },
-    );
+    const { truncated } = introspect({ rows: [{ a: 1, b: 2, c: 3, d: 4 }] }, { maxNodes: 5 });
     expect(truncated).toBe(true);
   });
 

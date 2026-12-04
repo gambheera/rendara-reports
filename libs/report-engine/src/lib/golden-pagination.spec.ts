@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  GOLDEN_FIXTURES,
-  isDataTableElement,
-  type RendaraTemplate,
-} from '@rendara/report-schema';
+import { GOLDEN_FIXTURES, isDataTableElement, type RendaraTemplate } from '@rendara/report-schema';
 
 import { paginate, type PaginatedDocument } from './paginate';
 import { resolveDataTable, type ResolvedDataTable } from './resolve';

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { introspect } from '@rendara/report-engine';
-import type { ImageElement, ShapeElement, TextElement } from '@rendara/report-schema';
+import type {
+  DataTableElement,
+  ImageElement,
+  ShapeElement,
+  TextElement,
+} from '@rendara/report-schema';
 import {
   FORMAT_OPTIONS,
   bindElementToPath,
@@ -150,6 +155,27 @@ describe('bindElementToPath', () => {
 
   it('returns null for a non-bindable element (shape)', () => {
     expect(bindElementToPath(shapeEl, 'invoice.total')).toBeNull();
+  });
+
+  it('binds a data table source when an array node ($ or named path) is dropped, ignoring non-arrays', () => {
+    const tableEl: DataTableElement = {
+      id: 'el_tbl',
+      type: 'dataTable',
+      frame: { xMm: 15, yMm: 60, wMm: 120, hMm: null },
+      z: 1,
+      source: { arrayExpr: 'items' },
+      columns: [{ key: 'col1', header: 'Col 1', cell: { expr: '$.col1' }, widthMm: 60 }],
+      repeatHeaderOnEachPage: true,
+      keepTogether: false,
+    };
+    expect(bindElementToPath(tableEl, '$', 'array')).toEqual({
+      source: { arrayExpr: '$' },
+    });
+    expect(bindElementToPath(tableEl, 'invoice.lineItems', 'array')).toEqual({
+      source: { arrayExpr: 'invoice.lineItems' },
+    });
+    expect(bindElementToPath(tableEl, 'invoice.total', 'scalar')).toBeNull();
+    expect(bindElementToPath(tableEl, 'invoice.total')).toBeNull();
   });
 });
 

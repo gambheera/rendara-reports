@@ -89,7 +89,7 @@
     }
   </section>
 
-  <!-- Text: literal content + font style, for a text element only. -->
+  <!-- Text: typography preset, content, expanded fonts, weight/slant, colour + alignment. -->
   @if (textElement(); as txt) {
   <section class="rdr-properties__section" aria-labelledby="rdr-prop-text-h">
     <button
@@ -106,6 +106,19 @@
     @if (isOpen('text') && font(); as fnt) {
     <div class="rdr-properties__section-body">
       <label class="rdr-properties__field">
+        <span class="rdr-properties__label">Text type</span>
+        <select class="rdr-properties__select" (change)="onTextType(valueFrom($event))">
+          @for (preset of textTypePresets; track preset.id) {
+          <option [value]="preset.id" [selected]="preset.id === textType()">
+            {{ preset.label }}
+          </option>
+          } @if (textType() === 'custom') {
+          <option value="custom" [selected]="true">Custom</option>
+          }
+        </select>
+      </label>
+
+      <label class="rdr-properties__field">
         <span class="rdr-properties__label">Content</span>
         <textarea
           class="rdr-properties__textarea"
@@ -116,14 +129,20 @@
           (input)="onText(valueFrom($event))"
         ></textarea>
       </label>
+
       <label class="rdr-properties__field">
         <span class="rdr-properties__label">Font family</span>
         <select class="rdr-properties__select" (change)="onFamily(valueFrom($event))">
-          @for (fam of familyOptions(); track fam) {
-          <option [value]="fam" [selected]="fam === fnt.family">{{ fam }}</option>
+          @for (grp of fontFamilyGroups(); track grp.label) {
+          <optgroup [label]="grp.label">
+            @for (fam of grp.families; track fam) {
+            <option [value]="fam" [selected]="fam === fnt.family">{{ fam }}</option>
+            }
+          </optgroup>
           }
         </select>
       </label>
+
       <div class="rdr-properties__pair">
         <label class="rdr-properties__field">
           <span class="rdr-properties__label">Size</span>
@@ -131,7 +150,7 @@
             <input
               class="rdr-properties__input"
               type="number"
-              step="1"
+              step="0.5"
               min="1"
               [value]="fnt.sizePt"
               (focus)="beginEdit()"
@@ -141,8 +160,21 @@
             <span class="rdr-properties__suffix">pt</span>
           </span>
         </label>
-        <div class="rdr-properties__field">
-          <span class="rdr-properties__label">Weight</span>
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Weight tier</span>
+          <select class="rdr-properties__select" (change)="onWeightSelect(valueFrom($event))">
+            @for (w of fontWeightOptions; track w.value) {
+            <option [value]="w.value" [selected]="w.value === fontWeightValue()">
+              {{ w.label }}
+            </option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Style</span>
+        <div class="rdr-properties__style-row">
           <div class="rdr-properties__segmented" role="group" aria-label="Font weight">
             <button
               type="button"
@@ -163,6 +195,516 @@
               Bold
             </button>
           </div>
+          <button
+            type="button"
+            class="rdr-properties__toggle-btn"
+            [class.rdr-properties__toggle-btn--active]="fontItalic()"
+            [attr.aria-pressed]="fontItalic()"
+            aria-label="Italic"
+            title="Italic"
+            (click)="onToggleItalic()"
+          >
+            I
+          </button>
+        </div>
+      </div>
+
+      @let tc = textColor();
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Text colour</span>
+        <div class="rdr-properties__color-row">
+          <input
+            class="rdr-properties__color rdr-properties__color--compact"
+            type="color"
+            aria-label="Colour picker"
+            [value]="tc.pickerHex"
+            (input)="onTextColorCommit(valueFrom($event))"
+          />
+          <input
+            class="rdr-properties__input"
+            type="text"
+            aria-label="Text colour"
+            spellcheck="false"
+            [value]="tc.value"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onTextColorEdit(valueFrom($event))"
+          />
+        </div>
+        <div class="rdr-properties__swatches" role="group" aria-label="Colour presets">
+          @for (sw of textColorSwatches; track sw.color) {
+          <button
+            type="button"
+            class="rdr-properties__swatch"
+            [class.rdr-properties__swatch--active]="tc.pickerHex === sw.color"
+            [style.background]="sw.color"
+            [attr.aria-label]="sw.label + ' text swatch'"
+            [attr.title]="sw.label + ' (' + sw.color + ')'"
+            (click)="onTextColorCommit(sw.color)"
+          ></button>
+          }
+        </div>
+      </div>
+
+      @let align = textAlign();
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Horizontal align</span>
+        <div class="rdr-properties__segmented" role="group" aria-label="Horizontal alignment">
+          @for (h of horizontalAligns; track h) {
+          <button
+            type="button"
+            class="rdr-properties__segment"
+            [class.rdr-properties__segment--active]="align.horizontal === h"
+            [attr.aria-pressed]="align.horizontal === h"
+            [attr.aria-label]="'Align text ' + h"
+            (click)="onHorizontalAlign(h)"
+          >
+            {{ h === 'left' ? 'Left' : h === 'center' ? 'Center' : h === 'right' ? 'Right' :
+            'Justify' }}
+          </button>
+          }
+        </div>
+      </div>
+
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Vertical align</span>
+        <div class="rdr-properties__segmented" role="group" aria-label="Vertical alignment">
+          @for (v of verticalAligns; track v) {
+          <button
+            type="button"
+            class="rdr-properties__segment"
+            [class.rdr-properties__segment--active]="align.vertical === v"
+            [attr.aria-pressed]="align.vertical === v"
+            [attr.aria-label]="'Vertical align ' + v"
+            (click)="onVerticalAlign(v)"
+          >
+            {{ v === 'top' ? 'Top' : v === 'middle' ? 'Middle' : 'Bottom' }}
+          </button>
+          }
+        </div>
+      </div>
+    </div>
+    }
+  </section>
+  }
+
+  <!-- Chart: type, title, palette, display toggles, and static/JSON data binding. -->
+  @if (chartElement(); as ch) {
+  <section class="rdr-properties__section" aria-labelledby="rdr-prop-chart-h">
+    <button
+      type="button"
+      class="rdr-properties__section-head"
+      [attr.aria-expanded]="isOpen('chart')"
+      (click)="toggleSection('chart')"
+    >
+      <span id="rdr-prop-chart-h" class="rdr-properties__section-title">Chart</span>
+      <span class="rdr-properties__chevron" aria-hidden="true"
+        >{{ isOpen('chart') ? '▾' : '▸' }}</span
+      >
+    </button>
+    @if (isOpen('chart')) {
+    <div class="rdr-properties__section-body">
+      <label class="rdr-properties__field">
+        <span class="rdr-properties__label">Chart type</span>
+        <select
+          class="rdr-properties__select"
+          aria-label="Chart type"
+          (change)="onChartType($any(valueFrom($event)))"
+        >
+          @for (opt of chartTypeOptions; track opt.value) {
+          <option [value]="opt.value" [selected]="opt.value === ch.chartType">
+            {{ opt.label }}
+          </option>
+          }
+        </select>
+      </label>
+
+      <label class="rdr-properties__field">
+        <span class="rdr-properties__label">Chart title</span>
+        <input
+          class="rdr-properties__input"
+          type="text"
+          aria-label="Chart title"
+          placeholder="Optional heading"
+          [value]="ch.title ?? ''"
+          (focus)="beginEdit()"
+          (blur)="endEdit()"
+          (input)="onChartTitle(valueFrom($event))"
+        />
+      </label>
+
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Colour palette</span>
+        <div class="rdr-properties__chart-palettes" role="group" aria-label="Colour palette">
+          @for (pal of chartPaletteOptions; track pal.value) {
+          <button
+            type="button"
+            class="rdr-properties__palette-chip"
+            [class.rdr-properties__palette-chip--active]="(ch.palette ?? 'indigo') === pal.value"
+            [attr.aria-pressed]="(ch.palette ?? 'indigo') === pal.value"
+            [attr.aria-label]="'Palette ' + pal.label"
+            (click)="onChartPalette(pal.value)"
+          >
+            <span
+              class="rdr-properties__palette-dot"
+              [style.background]="pal.swatch"
+              aria-hidden="true"
+            ></span>
+            <span>{{ pal.label }}</span>
+          </button>
+          }
+        </div>
+      </div>
+
+      <div class="rdr-properties__field">
+        <label class="rdr-properties__check">
+          <input
+            type="checkbox"
+            [checked]="ch.showLegend"
+            (change)="onChartShowLegend(checkedFrom($event))"
+          />
+          <span class="rdr-properties__label">Show legend</span>
+        </label>
+        <label class="rdr-properties__check">
+          <input
+            type="checkbox"
+            [checked]="ch.showValues"
+            (change)="onChartShowValues(checkedFrom($event))"
+          />
+          <span class="rdr-properties__label">Show value labels</span>
+        </label>
+        @if (ch.chartType !== 'pie' && ch.chartType !== 'donut') {
+        <label class="rdr-properties__check">
+          <input
+            type="checkbox"
+            [checked]="ch.showGrid"
+            (change)="onChartShowGrid(checkedFrom($event))"
+          />
+          <span class="rdr-properties__label">Show gridlines</span>
+        </label>
+        }
+      </div>
+
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Data source</span>
+        <div class="rdr-properties__segmented" role="group" aria-label="Chart data source mode">
+          <button
+            type="button"
+            class="rdr-properties__segment"
+            [class.rdr-properties__segment--active]="chartDataMode() === 'static'"
+            [attr.aria-pressed]="chartDataMode() === 'static'"
+            (click)="onChartDataMode('static')"
+          >
+            Static Data
+          </button>
+          <button
+            type="button"
+            class="rdr-properties__segment"
+            [class.rdr-properties__segment--active]="chartDataMode() === 'bound'"
+            [attr.aria-pressed]="chartDataMode() === 'bound'"
+            (click)="onChartDataMode('bound')"
+          >
+            JSON Binding
+          </button>
+        </div>
+      </div>
+
+      @if (chartDataMode() === 'static') {
+      <div class="rdr-properties__subsection">
+        <span class="rdr-properties__label">Data points</span>
+        @for (pt of ch.dataPoints ?? []; track $index) {
+        <div class="rdr-properties__datum-row">
+          <input
+            class="rdr-properties__input"
+            type="text"
+            [attr.aria-label]="'Point ' + ($index + 1) + ' label'"
+            placeholder="Label"
+            [value]="pt.label"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onChartDatumLabel($index, valueFrom($event))"
+          />
+          <input
+            class="rdr-properties__input"
+            type="number"
+            step="any"
+            [attr.aria-label]="'Point ' + ($index + 1) + ' value'"
+            placeholder="Value"
+            [value]="pt.value"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onChartDatumValue($index, numberFrom($event))"
+          />
+          <button
+            type="button"
+            class="rdr-properties__icon-btn"
+            [attr.aria-label]="'Remove point ' + ($index + 1)"
+            [disabled]="(ch.dataPoints?.length ?? 0) <= 1"
+            (click)="onRemoveChartDatum($index)"
+          >
+            ✕
+          </button>
+        </div>
+        }
+        <button type="button" class="rdr-properties__add-btn" (click)="onAddChartDatum()">
+          + Add data point
+        </button>
+      </div>
+      } @else if (ch.source; as src) {
+      <div class="rdr-properties__subsection">
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Source array</span>
+          <input
+            class="rdr-properties__input"
+            type="text"
+            aria-label="Chart source array"
+            list="rdr-prop-chart-arrays"
+            placeholder="e.g. invoice.lineItems or $"
+            [value]="src.arrayExpr"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onChartSourceArray(valueFrom($event))"
+          />
+          <datalist id="rdr-prop-chart-arrays">
+            @for (ap of arrayPaths(); track ap) {
+            <option [value]="ap"></option>
+            }
+          </datalist>
+        </label>
+        @if (chartArrayError(); as err) {
+        <p class="rdr-properties__error" role="alert">{{ err }}</p>
+        }
+
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Category expression ($)</span>
+          <input
+            class="rdr-properties__input"
+            type="text"
+            aria-label="Category expression"
+            list="rdr-prop-chart-row-fields"
+            placeholder="e.g. $.description"
+            [value]="src.categoryExpr"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onChartCategoryExpr(valueFrom($event))"
+          />
+        </label>
+        @if (chartCategoryError(); as err) {
+        <p class="rdr-properties__error" role="alert">{{ err }}</p>
+        }
+
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Value expression ($)</span>
+          <input
+            class="rdr-properties__input"
+            type="text"
+            aria-label="Value expression"
+            list="rdr-prop-chart-row-fields"
+            placeholder="e.g. $.amount"
+            [value]="src.valueExpr"
+            (focus)="beginEdit()"
+            (blur)="endEdit()"
+            (input)="onChartValueExpr(valueFrom($event))"
+          />
+        </label>
+        <datalist id="rdr-prop-chart-row-fields">
+          @for (rp of chartRowFieldPaths(); track rp) {
+          <option [value]="rp"></option>
+          }
+        </datalist>
+        @if (chartValueError(); as err) {
+        <p class="rdr-properties__error" role="alert">{{ err }}</p>
+        }
+
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Value format</span>
+          <select
+            class="rdr-properties__select"
+            aria-label="Value format"
+            (change)="onChartValueFormat(valueFrom($event))"
+          >
+            @for (fmt of formatOptions; track fmt.label) {
+            <option
+              [value]="fmt.token ?? ''"
+              [selected]="(fmt.token ?? '') === (src.valueFormat ?? '')"
+            >
+              {{ fmt.label }}
+            </option>
+            }
+          </select>
+        </label>
+
+        @if (chartResolvedCount(); as count) {
+        <p class="rdr-properties__hint">{{ count }} data point(s) resolved from sample JSON</p>
+        } @else if (hasSampleData()) {
+        <p class="rdr-properties__hint">0 numeric points matched in sample JSON</p>
+        }
+      </div>
+      }
+    </div>
+    }
+  </section>
+  }
+
+  <!-- Appearance: background fill, border rules, and inner padding (mm) for a text or chart box. -->
+  @if (boxAppearanceElement()) {
+  <section class="rdr-properties__section" aria-labelledby="rdr-prop-appearance-h">
+    <button
+      type="button"
+      class="rdr-properties__section-head"
+      [attr.aria-expanded]="isOpen('appearance')"
+      (click)="toggleSection('appearance')"
+    >
+      <span id="rdr-prop-appearance-h" class="rdr-properties__section-title">Appearance</span>
+      <span class="rdr-properties__chevron" aria-hidden="true"
+        >{{ isOpen('appearance') ? '▾' : '▸' }}</span
+      >
+    </button>
+    @if (isOpen('appearance')) {
+    <div class="rdr-properties__section-body">
+      <div class="rdr-properties__field">
+        <label class="rdr-properties__check">
+          <input
+            type="checkbox"
+            [checked]="hasTextFill()"
+            (change)="onTextFillToggle(checkedFrom($event))"
+          />
+          <span class="rdr-properties__label">Background fill</span>
+        </label>
+        @if (textFill(); as bgColor) {
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Background colour</span>
+          <input
+            class="rdr-properties__color"
+            type="color"
+            [value]="bgColor"
+            (input)="onTextFillColor(valueFrom($event))"
+          />
+        </label>
+        }
+      </div>
+
+      @let bdr = textBorder();
+      <label class="rdr-properties__field">
+        <span class="rdr-properties__label">Border</span>
+        <select
+          class="rdr-properties__select"
+          aria-label="Border"
+          (change)="onTextBorderPlacement($any(valueFrom($event)))"
+        >
+          @for (bp of borderPlacements; track bp.value) {
+          <option [value]="bp.value" [selected]="bp.value === bdr.placement">{{ bp.label }}</option>
+          }
+        </select>
+      </label>
+
+      @if (bdr.enabled) {
+      <div class="rdr-properties__pair">
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Border style</span>
+          <select
+            class="rdr-properties__select"
+            (change)="onTextBorderStyle($any(valueFrom($event)))"
+          >
+            @for (bs of borderLineStyles; track bs) {
+            <option [value]="bs" [selected]="bs === bdr.lineStyle">{{ bs }}</option>
+            }
+          </select>
+        </label>
+        <label class="rdr-properties__field">
+          <span class="rdr-properties__label">Border width</span>
+          <span class="rdr-properties__suffix-field">
+            <input
+              class="rdr-properties__input"
+              type="number"
+              step="0.1"
+              min="0.1"
+              [value]="bdr.widthMm"
+              (focus)="beginEdit()"
+              (blur)="endEdit()"
+              (input)="onTextBorderWidth(numberFrom($event))"
+            />
+            <span class="rdr-properties__suffix">mm</span>
+          </span>
+        </label>
+      </div>
+      <label class="rdr-properties__field">
+        <span class="rdr-properties__label">Border colour</span>
+        <input
+          class="rdr-properties__color"
+          type="color"
+          [value]="bdr.pickerHex"
+          (input)="onTextBorderColor(valueFrom($event))"
+        />
+      </label>
+      } @let pad = textPadding();
+      <div class="rdr-properties__field">
+        <span class="rdr-properties__label">Padding</span>
+        <div class="rdr-properties__grid">
+          <label class="rdr-properties__field">
+            <span class="rdr-properties__label">Pad top</span>
+            <span class="rdr-properties__suffix-field">
+              <input
+                class="rdr-properties__input"
+                type="number"
+                step="0.5"
+                min="0"
+                [value]="pad.top"
+                (focus)="beginEdit()"
+                (blur)="endEdit()"
+                (input)="onTextPadding('top', numberFrom($event))"
+              />
+              <span class="rdr-properties__suffix">mm</span>
+            </span>
+          </label>
+          <label class="rdr-properties__field">
+            <span class="rdr-properties__label">Pad right</span>
+            <span class="rdr-properties__suffix-field">
+              <input
+                class="rdr-properties__input"
+                type="number"
+                step="0.5"
+                min="0"
+                [value]="pad.right"
+                (focus)="beginEdit()"
+                (blur)="endEdit()"
+                (input)="onTextPadding('right', numberFrom($event))"
+              />
+              <span class="rdr-properties__suffix">mm</span>
+            </span>
+          </label>
+          <label class="rdr-properties__field">
+            <span class="rdr-properties__label">Pad bottom</span>
+            <span class="rdr-properties__suffix-field">
+              <input
+                class="rdr-properties__input"
+                type="number"
+                step="0.5"
+                min="0"
+                [value]="pad.bottom"
+                (focus)="beginEdit()"
+                (blur)="endEdit()"
+                (input)="onTextPadding('bottom', numberFrom($event))"
+              />
+              <span class="rdr-properties__suffix">mm</span>
+            </span>
+          </label>
+          <label class="rdr-properties__field">
+            <span class="rdr-properties__label">Pad left</span>
+            <span class="rdr-properties__suffix-field">
+              <input
+                class="rdr-properties__input"
+                type="number"
+                step="0.5"
+                min="0"
+                [value]="pad.left"
+                (focus)="beginEdit()"
+                (blur)="endEdit()"
+                (input)="onTextPadding('left', numberFrom($event))"
+              />
+              <span class="rdr-properties__suffix">mm</span>
+            </span>
+          </label>
         </div>
       </div>
     </div>
@@ -298,7 +840,11 @@
       }
       <label class="rdr-properties__field">
         <span class="rdr-properties__label">Fit</span>
-        <select class="rdr-properties__select" (change)="onImageFit($any(valueFrom($event)))">
+        <select
+          class="rdr-properties__select"
+          aria-label="Fit"
+          (change)="onImageFit($any(valueFrom($event)))"
+        >
           @for (f of imageFits; track f) {
           <option [value]="f" [selected]="f === imageFit()">{{ f }}</option>
           }
@@ -452,7 +998,7 @@
             list="rdr-table-array-fields"
             autocomplete="off"
             spellcheck="false"
-            placeholder="e.g. invoice.lineItems"
+            placeholder="e.g. invoice.lineItems or $"
             [attr.aria-invalid]="sourceError() ? 'true' : null"
             [attr.aria-describedby]="sourceError() ? 'rdr-prop-source-err' : null"
             [value]="tableSource()"
@@ -603,7 +1149,10 @@
         }
         <label class="rdr-properties__field">
           <span class="rdr-properties__label">Cell format</span>
-          <select class="rdr-properties__select" (change)="onCellFormat(col.key, valueFrom($event))">
+          <select
+            class="rdr-properties__select"
+            (change)="onCellFormat(col.key, valueFrom($event))"
+          >
             @for (opt of formatOptions; track opt.label) {
             <option [value]="opt.token ?? ''" [selected]="(opt.token ?? '') === cellFormat()">
               {{ opt.label }}

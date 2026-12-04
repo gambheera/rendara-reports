@@ -438,8 +438,142 @@
               "type": "boolean"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "type",
+            "frame",
+            "z",
+            "chartType",
+            "showLegend",
+            "showValues",
+            "showGrid"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "frame": {
+              "$ref": "#/definitions/frame"
+            },
+            "style": {
+              "$ref": "#/definitions/style"
+            },
+            "z": {
+              "type": "number"
+            },
+            "visibleWhen": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
+            },
+            "type": {
+              "const": "chart"
+            },
+            "chartType": {
+              "enum": [
+                "bar",
+                "horizontalBar",
+                "line",
+                "area",
+                "pie",
+                "donut"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "palette": {
+              "enum": [
+                "indigo",
+                "vibrant",
+                "ocean",
+                "emerald",
+                "amber",
+                "slate"
+              ]
+            },
+            "showLegend": {
+              "type": "boolean"
+            },
+            "showValues": {
+              "type": "boolean"
+            },
+            "showGrid": {
+              "type": "boolean"
+            },
+            "dataPoints": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/chartDatum"
+              }
+            },
+            "source": {
+              "$ref": "#/definitions/chartDataSource"
+            }
+          }
         }
       ]
+    },
+    "chartDatum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        }
+      }
+    },
+    "chartDataSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arrayExpr",
+        "categoryExpr",
+        "valueExpr"
+      ],
+      "properties": {
+        "arrayExpr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "categoryExpr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valueExpr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "valueFormat": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
     },
     "binding": {
       "type": "object",

@@ -50,7 +50,7 @@ export interface GoldenFixture {
  * the A4 portrait body: 210 − 15 − 15 = 180 mm.
  */
 export const goldenInvoiceTemplate: RendaraTemplate = {
-  schemaVersion: '1.0.0',
+  schemaVersion: '1.1.0',
   metadata: {
     name: 'Invoice — Acme Corp',
     id: 'fixture-invoice-0001',
@@ -241,7 +241,7 @@ export const goldenInvoiceData = {
  * landscape (297 × 210 mm).
  */
 export const goldenCertificateTemplate: RendaraTemplate = {
-  schemaVersion: '1.0.0',
+  schemaVersion: '1.1.0',
   metadata: {
     name: 'Certificate of Completion',
     id: 'fixture-certificate-0001',
@@ -400,7 +400,7 @@ export const goldenCertificateData = {
  * several groups. A4 landscape; table body width 297 − 15 − 15 = 267 mm.
  */
 export const goldenTabularReportTemplate: RendaraTemplate = {
-  schemaVersion: '1.0.0',
+  schemaVersion: '1.1.0',
   metadata: {
     name: 'Regional Sales Report',
     id: 'fixture-tabular-report-0001',

@@ -126,6 +126,25 @@ const dataTableElement: SchemaObject = {
   },
 };
 
+const chartElement: SchemaObject = {
+  type: 'object',
+  additionalProperties: false,
+  required: [...baseElementRequired, 'chartType', 'showLegend', 'showValues', 'showGrid'],
+  properties: {
+    ...baseElementProperties,
+    type: { const: 'chart' },
+    chartType: { enum: ['bar', 'horizontalBar', 'line', 'area', 'pie', 'donut'] },
+    title: { type: 'string' },
+    palette: { enum: ['indigo', 'vibrant', 'ocean', 'emerald', 'amber', 'slate'] },
+    showLegend: { type: 'boolean' },
+    showValues: { type: 'boolean' },
+    showGrid: { type: 'boolean' },
+    // At-least-one-of (dataPoints|source) is enforced semantically by validateElement.
+    dataPoints: { type: 'array', items: ref('chartDatum') },
+    source: ref('chartDataSource'),
+  },
+};
+
 /**
  * The generated JSON Schema for a {@link RendaraTemplate}. Compiled by ajv in
  * `./validate`; serialized to `schema/rendara-template.schema.json` by
@@ -222,7 +241,28 @@ export const TEMPLATE_JSON_SCHEMA: SchemaObject = {
       type: 'object',
       required: ['type'],
       discriminator: { propertyName: 'type' },
-      oneOf: [textElement, shapeElement, imageElement, dataTableElement],
+      oneOf: [textElement, shapeElement, imageElement, dataTableElement, chartElement],
+    },
+
+    chartDatum: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['label', 'value'],
+      properties: {
+        label: { type: 'string' },
+        value: { type: 'number' },
+      },
+    },
+    chartDataSource: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['arrayExpr', 'categoryExpr', 'valueExpr'],
+      properties: {
+        arrayExpr: nonEmptyString,
+        categoryExpr: nonEmptyString,
+        valueExpr: nonEmptyString,
+        valueFormat: nullableToken,
+      },
     },
 
     binding: {

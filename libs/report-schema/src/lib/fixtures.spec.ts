@@ -42,7 +42,7 @@ describe('golden fixtures — registry shape (E1-S8)', () => {
 
   it('every entry pairs a template with non-empty sample data', () => {
     for (const { name, template, data } of GOLDEN_FIXTURES) {
-      expect(template.schemaVersion, name).toBe('1.0.0');
+      expect(template.schemaVersion, name).toBe('1.1.0');
       expect(data, name).toBeTypeOf('object');
       expect(data, name).not.toBeNull();
       expect(Object.keys(data as object).length, name).toBeGreaterThan(0);

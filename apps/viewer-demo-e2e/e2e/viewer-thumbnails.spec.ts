@@ -33,4 +33,31 @@ test.describe('viewer optional thumbnail rail', () => {
     await expect(rail).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('minimizes the rail while keeping miniature page thumbnails visible and clickable', async ({
+    page,
+  }) => {
+    const rail = page.getByRole('navigation', { name: 'Pages' });
+    const thumbs = rail.locator('.rdr-viewer-thumb');
+    await expect(thumbs).toHaveCount(4);
+
+    const expandedBox = await rail.boundingBox();
+    expect(expandedBox?.width ?? 0).toBeGreaterThan(130);
+
+    await rail.getByRole('button', { name: 'Minimize page thumbnails' }).click();
+
+    const minimizedBox = await rail.boundingBox();
+    expect(minimizedBox?.width ?? 999).toBeLessThan(80);
+
+    // All 4 page thumbnails stay visible and interactive at minimum size.
+    await expect(thumbs).toHaveCount(4);
+    await expect(thumbs.nth(2)).toBeVisible();
+    await rail.getByRole('button', { name: 'Go to page 3' }).click();
+    await expect(page.getByTestId('evt-pagechange')).toHaveText('current 3 of 4');
+
+    // Expand restores full rail width.
+    await rail.getByRole('button', { name: 'Expand page thumbnails' }).click();
+    const restoredBox = await rail.boundingBox();
+    expect(restoredBox?.width ?? 0).toBeGreaterThan(130);
+  });
 });

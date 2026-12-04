@@ -76,10 +76,7 @@ export function isCustomPageSize(size: PageSize): size is PageSizeMm {
  * are taken **literally** — the author already encoded their intended dimensions
  * — so orientation does not transform them.
  */
-export function resolvePageDimensionsMm(
-  size: PageSize,
-  orientation: PageOrientation
-): PageSizeMm {
+export function resolvePageDimensionsMm(size: PageSize, orientation: PageOrientation): PageSizeMm {
   if (isCustomPageSize(size)) {
     return { widthMm: size.widthMm, heightMm: size.heightMm };
   }

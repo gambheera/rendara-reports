@@ -1,10 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import {
-  CURRENT_SCHEMA_VERSION,
-  migrate,
-  type RendaraMigrationError,
-} from './migrate';
+import { CURRENT_SCHEMA_VERSION, migrate, type RendaraMigrationError } from './migrate';
 import type { RendaraTemplate } from './template';
 import { validate } from './validate';
 
@@ -49,10 +45,10 @@ function legacyTemplate_0_9(): Record<string, unknown> {
   };
 }
 
-/** A complete, already-current (1.0.0) template — the identity-migration input. */
+/** A complete, already-current (1.1.0) template — the identity-migration input. */
 function currentTemplate(): RendaraTemplate {
   return {
-    schemaVersion: '1.0.0',
+    schemaVersion: '1.1.0',
     metadata: {
       name: 'Blank',
       id: 'id-1',
@@ -72,6 +68,11 @@ function currentTemplate(): RendaraTemplate {
   };
 }
 
+/** A 1.0.0 template — tests the 1.0.0 → 1.1.0 step directly. */
+function legacyTemplate_1_0(): Record<string, unknown> {
+  return { ...currentTemplate(), schemaVersion: '1.0.0' };
+}
+
 /** The first error's `code` — convenient for single-fault cases. */
 function firstCode(errors: readonly RendaraMigrationError[]): string {
   return errors[0]?.code ?? '<none>';
@@ -83,6 +84,15 @@ describe('migrate — v0.9 fixture migrates to current, then validates (E1-S7 QA
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    }
+  });
+
+  it('migrates 1.0.0 → 1.1.0 cleanly and validates', () => {
+    const result = migrate(legacyTemplate_1_0());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.schemaVersion).toBe('1.1.0');
+      expect(validate(result.value).ok).toBe(true);
     }
   });
 
@@ -187,9 +197,7 @@ describe('migrate — Result typing (E1-S7)', () => {
 });
 
 /** Asserts a failed result and returns its errors (keeps the bad-input tests terse). */
-function failErrors(
-  result: ReturnType<typeof migrate>,
-): readonly RendaraMigrationError[] {
+function failErrors(result: ReturnType<typeof migrate>): readonly RendaraMigrationError[] {
   expect(result.ok).toBe(false);
   return result.ok ? [] : result.errors;
 }

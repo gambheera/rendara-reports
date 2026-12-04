@@ -129,7 +129,10 @@ describe('layoutTable — detail row expansion', () => {
   });
 
   it('omits the column-footer row when no column declares a footer', async () => {
-    const noFooter: DataTableElement = { ...invoiceTable, columns: withoutFooters(invoiceTable.columns) };
+    const noFooter: DataTableElement = {
+      ...invoiceTable,
+      columns: withoutFooters(invoiceTable.columns),
+    };
     const resolved = await resolveDataTable(noFooter, goldenInvoiceData);
     const layout = layoutTable(noFooter, resolved);
 
@@ -179,7 +182,9 @@ const narrowTable: DataTableElement = {
   z: 1,
 };
 const narrowData = {
-  notes: [{ note: 'This is a very long note that must wrap across several lines in a narrow column' }],
+  notes: [
+    { note: 'This is a very long note that must wrap across several lines in a narrow column' },
+  ],
 };
 
 describe('layoutTable — per-row height from content', () => {
@@ -280,9 +285,26 @@ describe('layoutTable — grouping (E3-S6)', () => {
     // the table header first and the grand-total column footer last.
     expect(layout.rows.map((r) => r.kind)).toEqual([
       'header',
-      'groupHeader', 'detail', 'detail', 'detail', 'detail', 'groupFooter',
-      'groupHeader', 'detail', 'detail', 'detail', 'detail', 'detail', 'groupFooter',
-      'groupHeader', 'detail', 'detail', 'detail', 'detail', 'detail', 'groupFooter',
+      'groupHeader',
+      'detail',
+      'detail',
+      'detail',
+      'detail',
+      'groupFooter',
+      'groupHeader',
+      'detail',
+      'detail',
+      'detail',
+      'detail',
+      'detail',
+      'groupFooter',
+      'groupHeader',
+      'detail',
+      'detail',
+      'detail',
+      'detail',
+      'detail',
+      'groupFooter',
       'columnFooter',
     ]);
   });

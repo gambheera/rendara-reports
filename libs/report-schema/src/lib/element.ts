@@ -3,12 +3,10 @@ import type { Frame } from './frame';
 import type { ElementStyle } from './style';
 
 /**
- * The discriminant of the element union. v1 element types per the reconciled
- * palette (brief §12.3): text, shape (line/rect/ellipse), image, and data table.
- * Shapes share one `'shape'` discriminant; their `line|rect|ellipse` sub-kind is
- * the {@link ShapeElement.shape} field.
+ * The discriminant of the element union. Includes the v1 primitives (`text`,
+ * `shape`, `image`, `dataTable`) plus `chart` introduced in schema `1.1.0`.
  */
-export type ElementType = 'text' | 'shape' | 'image' | 'dataTable';
+export type ElementType = 'text' | 'shape' | 'image' | 'dataTable' | 'chart';
 
 /**
  * Fields common to every element (brief §5): a stable id, the `type`
@@ -175,9 +173,57 @@ export interface DataTableElement extends ElementBase {
   readonly keepTogether: boolean;
 }
 
+/** Visual chart geometry kinds supported by a {@link ChartElement} (schema v1.1.0). */
+export type ChartKind = 'bar' | 'horizontalBar' | 'line' | 'area' | 'pie' | 'donut';
+
+/** Named colour palette presets for chart series and slices. */
+export type ChartPalette = 'indigo' | 'vibrant' | 'ocean' | 'emerald' | 'amber' | 'slate';
+
+/** One static/authored data point on a {@link ChartElement}. */
+export interface ChartDatum {
+  readonly label: string;
+  readonly value: number;
+}
+
 /**
- * The discriminated union of all v1 element types, keyed on `type` (brief
- * §12.3). Exhaustive handling is enforced via `assertNever` in
- * `./element-validation`.
+ * Dynamic array-binding configuration for a {@link ChartElement}. Evaluates
+ * `arrayExpr` against the root Data JSON, then evaluates `categoryExpr` and
+ * `valueExpr` with `$` bound to each item in the array.
  */
-export type TemplateElement = TextElement | ShapeElement | ImageElement | DataTableElement;
+export interface ChartDataSource {
+  readonly arrayExpr: string;
+  readonly categoryExpr: string;
+  readonly valueExpr: string;
+  /** Optional format token (e.g. `'currency:USD'`, `'number:0.00'`, `'percent'`) for value labels. */
+  readonly valueFormat?: string | null;
+}
+
+/**
+ * A vector data visualization element (schema v1.1.0): renders static
+ * {@link dataPoints} or dynamic rows resolved from {@link source} as crisp SVG
+ * and vector PDF primitives. At least one of `dataPoints` or `source` is required.
+ */
+export interface ChartElement extends ElementBase {
+  readonly type: 'chart';
+  readonly chartType: ChartKind;
+  readonly title?: string;
+  readonly palette?: ChartPalette;
+  readonly showLegend: boolean;
+  readonly showValues: boolean;
+  readonly showGrid: boolean;
+  /** Static/inline data points (used when `source` is omitted, or as design-time fallback). */
+  readonly dataPoints?: readonly ChartDatum[];
+  /** Dynamic JSONata array binding over the Data JSON. */
+  readonly source?: ChartDataSource;
+}
+
+/**
+ * The discriminated union of all element types, keyed on `type`. Exhaustive
+ * handling is enforced via `assertNever` in `./element-validation`.
+ */
+export type TemplateElement =
+  | TextElement
+  | ShapeElement
+  | ImageElement
+  | DataTableElement
+  | ChartElement;

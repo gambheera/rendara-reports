@@ -7,7 +7,8 @@ import { formatValue, formatValueDetailed, parseNumberPattern } from './format';
  * a number and a currency sign in many locales) to a plain space, so literal
  * assertions don't hinge on which space codepoint the runtime's ICU emits.
  */
-const norm = (s: string): string => s.replace(new RegExp(`[${String.fromCharCode(0x00a0, 0x202f)}]`, "g"), " ");
+const norm = (s: string): string =>
+  s.replace(new RegExp(`[${String.fromCharCode(0x00a0, 0x202f)}]`, 'g'), ' ');
 
 describe('formatValue — null/undefined → fallback', () => {
   it('null returns the default empty fallback', () => {
@@ -198,7 +199,9 @@ describe('formatValue — custom date patterns', () => {
   });
 
   it('formats single-digit (non-padded) tokens', () => {
-    expect(formatValue('2026-06-07T03:05:09Z', 'date:custom:yyyy-M-d H:m:s')).toBe('2026-6-7 3:5:9');
+    expect(formatValue('2026-06-07T03:05:09Z', 'date:custom:yyyy-M-d H:m:s')).toBe(
+      '2026-6-7 3:5:9',
+    );
   });
 
   it('renders the two-digit year token', () => {

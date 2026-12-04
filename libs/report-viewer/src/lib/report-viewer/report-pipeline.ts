@@ -1,9 +1,11 @@
 import {
   paginate,
+  resolveChart,
   resolveDataTable,
   resolveElement,
   type PaginatedDocument,
   type ResolveOptions,
+  type ResolvedChart,
   type ResolvedDataTable,
   type Watermark,
 } from '@rendara/report-engine';
@@ -76,6 +78,7 @@ export type PipelineResult =
       readonly template: RendaraTemplate;
       readonly document: PaginatedDocument;
       readonly resolvedValues: ReadonlyMap<string, string>;
+      readonly resolvedCharts: ReadonlyMap<string, ResolvedChart>;
     };
 
 /** All elements across the header, body and footer bands, in band order. */
@@ -170,6 +173,24 @@ async function resolveTables(
   return new Map(entries);
 }
 
+/** Resolves every chart element in `template` against `data`, keyed by element id. */
+async function resolveCharts(
+  template: RendaraTemplate,
+  data: unknown,
+  options?: ResolveOptions,
+): Promise<Map<string, ResolvedChart>> {
+  const charts = collectElements(template).filter((el) => el.type === 'chart');
+  const entries = await Promise.all(
+    charts.map(
+      async (el): Promise<[string, ResolvedChart]> => [
+        el.id,
+        await resolveChart(el, data, options),
+      ],
+    ),
+  );
+  return new Map(entries);
+}
+
 /** Builds a `render` {@link ViewerError} from an unknown thrown cause. */
 function renderError(kind: 'binding' | 'render', cause: unknown): ViewerError {
   const detail = cause instanceof Error ? cause.message : String(cause);
@@ -207,10 +228,12 @@ export async function runPipeline(
 
   let resolvedValues: ReadonlyMap<string, string>;
   let resolvedTables: ReadonlyMap<string, ResolvedDataTable>;
+  let resolvedCharts: ReadonlyMap<string, ResolvedChart>;
   try {
-    [resolvedValues, resolvedTables] = await Promise.all([
+    [resolvedValues, resolvedTables, resolvedCharts] = await Promise.all([
       resolveBoundValues(normalised, data, resolveOptions),
       resolveTables(normalised, data, resolveOptions),
+      resolveCharts(normalised, data, resolveOptions),
     ]);
   } catch (cause) {
     return { status: 'error', error: renderError('binding', cause) };
@@ -220,7 +243,7 @@ export async function runPipeline(
     const document = paginate(normalised, resolvedTables, {
       watermark: options?.watermark ?? null,
     });
-    return { status: 'rendered', template: normalised, document, resolvedValues };
+    return { status: 'rendered', template: normalised, document, resolvedValues, resolvedCharts };
   } catch (cause) {
     return { status: 'error', error: renderError('render', cause) };
   }

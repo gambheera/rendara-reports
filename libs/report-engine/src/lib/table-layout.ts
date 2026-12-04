@@ -67,18 +67,9 @@
  * yields a deeply-equal result.
  */
 
-import type {
-  ColumnAlign,
-  DataTableColumn,
-  DataTableElement,
-} from '@rendara/report-schema';
+import type { ColumnAlign, DataTableColumn, DataTableElement } from '@rendara/report-schema';
 
-import type {
-  ResolvedAggregate,
-  ResolvedBand,
-  ResolvedDataTable,
-  ResolvedRow,
-} from './resolve';
+import type { ResolvedAggregate, ResolvedBand, ResolvedDataTable, ResolvedRow } from './resolve';
 import { DEFAULT_DPI, mmToPx, ptToPx } from './units';
 
 /**
@@ -178,12 +169,7 @@ export interface MeasuredCell {
  * `groupHeader` (a group's title/label band) and `groupFooter` (its subtotal
  * band) between the table `header` and the optional grand-total `columnFooter`.
  */
-export type MeasuredRowKind =
-  | 'header'
-  | 'detail'
-  | 'columnFooter'
-  | 'groupHeader'
-  | 'groupFooter';
+export type MeasuredRowKind = 'header' | 'detail' | 'columnFooter' | 'groupHeader' | 'groupFooter';
 
 /**
  * A measured **full-table-width** band label (E3-S6) — e.g. a group header's
@@ -482,7 +468,11 @@ export function layoutTable(
 
   // Column-footer (grand-total) row: only when at least one column has a footer.
   if (resolved.columnFooters.length > 0) {
-    push(measureRow('columnFooter', cursorY, (column) => footerTextFor(resolved.columnFooters, column.key)));
+    push(
+      measureRow('columnFooter', cursorY, (column) =>
+        footerTextFor(resolved.columnFooters, column.key),
+      ),
+    );
   }
 
   return { columns, rows, widthPx, heightPx: cursorY };

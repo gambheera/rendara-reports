@@ -370,7 +370,11 @@ describe('buildPageViewModel content (E4-S2)', () => {
       width: mmToPx(277) - mmToPx(1.5),
       height: mmToPx(190) - mmToPx(1.5),
     });
-    expect(content.stroke).toMatchObject({ color: '#4F46E5', widthPx: mmToPx(1.5), dashArray: null });
+    expect(content.stroke).toMatchObject({
+      color: '#4F46E5',
+      widthPx: mmToPx(1.5),
+      dashArray: null,
+    });
     expect(content.fill).toBeNull();
   });
 
@@ -434,7 +438,8 @@ async function paginateGolden(
 
 /** The single table view on a page, failing the test when absent. */
 function onlyTable(vm: PageViewModel): TableView {
-  if (vm.tables.length !== 1) throw new Error(`expected exactly one table, got ${vm.tables.length}`);
+  if (vm.tables.length !== 1)
+    throw new Error(`expected exactly one table, got ${vm.tables.length}`);
   return vm.tables[0];
 }
 
@@ -471,7 +476,12 @@ describe('buildPageViewModel tables (E4-S3)', () => {
     );
 
     const header = table.rows.find((r) => r.kind === 'header');
-    expect(header?.cells.map((c) => c.text)).toEqual(['Description', 'Qty', 'Unit Price', 'Amount']);
+    expect(header?.cells.map((c) => c.text)).toEqual([
+      'Description',
+      'Qty',
+      'Unit Price',
+      'Amount',
+    ]);
     // Column alignment is carried onto each cell's style (Qty/Unit Price/Amount right).
     expect(header?.cells.map((c) => c.cellStyle['text-align'])).toEqual([
       'left',
@@ -679,9 +689,11 @@ describe('boxDecorationStyle (E4-S2)', () => {
   });
 
   it('omits a border whose style is none or width is zero', () => {
-    expect(boxDecorationStyle({ border: { top: { style: 'none', widthMm: 2 } } }, undefined, undefined)[
-      'border-top'
-    ]).toBeUndefined();
+    expect(
+      boxDecorationStyle({ border: { top: { style: 'none', widthMm: 2 } } }, undefined, undefined)[
+        'border-top'
+      ],
+    ).toBeUndefined();
     expect(
       boxDecorationStyle({ border: { top: { style: 'solid', widthMm: 0 } } }, undefined, undefined)[
         'border-top'
@@ -846,9 +858,9 @@ describe('buildWatermarkView (E4-S7)', () => {
   });
 
   it('clamps opacity into [0, 1] and degrades a non-finite angle to 0deg', () => {
-    expect(buildWatermarkView({ ...TEXT_WATERMARK, opacity: 2 }, DEFAULT_DPI)?.layerStyle['opacity']).toBe(
-      '1',
-    );
+    expect(
+      buildWatermarkView({ ...TEXT_WATERMARK, opacity: 2 }, DEFAULT_DPI)?.layerStyle['opacity'],
+    ).toBe('1');
     expect(
       buildWatermarkView({ ...TEXT_WATERMARK, opacity: -1 }, DEFAULT_DPI)?.layerStyle['opacity'],
     ).toBe('0');
@@ -864,7 +876,9 @@ describe('buildWatermarkView (E4-S7)', () => {
   });
 
   it('returns null for a text watermark with an empty (or whitespace-only) caption', () => {
-    expect(buildWatermarkView({ type: 'text', text: '', opacity: 0.2, angleDeg: 0 }, DEFAULT_DPI)).toBeNull();
+    expect(
+      buildWatermarkView({ type: 'text', text: '', opacity: 0.2, angleDeg: 0 }, DEFAULT_DPI),
+    ).toBeNull();
     expect(
       buildWatermarkView({ type: 'text', text: '   ', opacity: 0.2, angleDeg: 0 }, DEFAULT_DPI),
     ).toBeNull();
@@ -1091,7 +1105,13 @@ describe('RTL rendering (E10-S2)', () => {
     header: { elements: [] },
     body: {
       elements: [
-        { id: 'el_unaligned', type: 'text', frame: { xMm: 15, yMm: 20, wMm: 80, hMm: 8 }, text: 'مرحبا', z: 1 },
+        {
+          id: 'el_unaligned',
+          type: 'text',
+          frame: { xMm: 15, yMm: 20, wMm: 80, hMm: 8 },
+          text: 'مرحبا',
+          z: 1,
+        },
         {
           id: 'el_aligned',
           type: 'text',
@@ -1145,7 +1165,9 @@ describe('RTL rendering (E10-S2)', () => {
 
   it('mirrors data-table columns across the table width under rtl', async () => {
     const doc = await paginateGolden(goldenInvoiceTemplate, goldenInvoiceData);
-    const ltr = onlyTable(buildPageViewModel(doc.pages[0], doc.geometry, { template: goldenInvoiceTemplate }));
+    const ltr = onlyTable(
+      buildPageViewModel(doc.pages[0], doc.geometry, { template: goldenInvoiceTemplate }),
+    );
     const rtl = onlyTable(
       buildPageViewModel(doc.pages[0], doc.geometry, {
         template: goldenInvoiceTemplate,

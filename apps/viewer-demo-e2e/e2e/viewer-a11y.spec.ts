@@ -61,4 +61,15 @@ test.describe('Viewer accessibility @a11y', () => {
     await expect(page.locator('.rdr-viewer-status')).toBeVisible();
     await expectNoAxeViolations(page);
   });
+
+  test('the minimized thumbnail rail has no violations in light or dark theme', async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Minimize page thumbnails' }).click();
+    await expect(page.getByRole('button', { name: 'Expand page thumbnails' })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('button', { name: /dark theme/ }).click();
+    await expectNoAxeViolations(page);
+  });
 });

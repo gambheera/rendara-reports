@@ -36,7 +36,14 @@ describe('E9-S6 · docs stay in sync with the public API', () => {
   it('exports the config defaults + default PDF exporter the docs reference', () => {
     expect(typeof defaultPdfExporter.export).toBe('function');
     expect(Object.keys(DEFAULT_VIEWER_CONFIG)).toEqual(
-      expect.arrayContaining(['initialZoom', 'toolbar', 'watermark', 'pageMode', 'thumbnails']),
+      expect.arrayContaining([
+        'initialZoom',
+        'toolbar',
+        'watermark',
+        'pageMode',
+        'thumbnails',
+        'thumbnailsMinimized',
+      ]),
     );
     // Every toolbar button the README lists is a real, defaulted flag.
     expect(Object.keys(DEFAULT_TOOLBAR_CONFIG)).toEqual(

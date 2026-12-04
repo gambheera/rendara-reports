@@ -48,9 +48,7 @@ describe('computePageGeometry — Letter portrait (defaults)', () => {
 
 describe('computePageGeometry — orientation', () => {
   it('swaps named-size dimensions for landscape', () => {
-    const geo = computePageGeometry(
-      resolvePage({ size: 'A4', orientation: 'landscape' })
-    );
+    const geo = computePageGeometry(resolvePage({ size: 'A4', orientation: 'landscape' }));
     expect(geo.pageMm).toEqual({ widthMm: 297, heightMm: 210 });
     // 297 - 30 = 267 ; 210 - 40 = 170
     expect(geo.printable.sizeMm).toEqual({ widthMm: 267, heightMm: 170 });
@@ -63,21 +61,19 @@ describe('computePageGeometry — custom size', () => {
       resolvePage({
         size: { widthMm: 100, heightMm: 200 },
         marginsMm: { top: 10, right: 5, bottom: 10, left: 5 },
-      })
+      }),
     );
     expect(geo.pageMm).toEqual({ widthMm: 100, heightMm: 200 });
     expect(geo.printable.sizeMm).toEqual({ widthMm: 90, heightMm: 180 });
   });
 
   it('ignores orientation for custom sizes', () => {
-    const portrait = computePageGeometry(
-      resolvePage({ size: { widthMm: 100, heightMm: 200 } })
-    );
+    const portrait = computePageGeometry(resolvePage({ size: { widthMm: 100, heightMm: 200 } }));
     const landscape = computePageGeometry(
       resolvePage({
         size: { widthMm: 100, heightMm: 200 },
         orientation: 'landscape',
-      })
+      }),
     );
     expect(landscape.pageMm).toEqual(portrait.pageMm);
   });

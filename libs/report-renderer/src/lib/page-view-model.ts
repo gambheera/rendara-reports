@@ -80,6 +80,7 @@ import type {
   PageGeometry,
   PaginatedPage,
   PlacedElement,
+  ResolvedChart,
   TableColumnLayout,
   TableSlice,
   TextDirection,
@@ -99,6 +100,8 @@ import type {
   TemplateElement,
   TextElement,
 } from '@rendara/report-schema';
+
+import { buildChartContent, type ChartContentView } from './chart-view-model';
 
 /** The default page fill when a template declares no background (brief §5: `null` = none → white paper). */
 export const DEFAULT_PAGE_BACKGROUND = '#ffffff';
@@ -213,6 +216,7 @@ export type ElementContentView =
   | TextContentView
   | ShapeContentView
   | ImageContentView
+  | ChartContentView
   | EmptyContentView;
 
 /** A positioned element host box in natural (unscaled) page px, ready to absolutely position. */
@@ -397,6 +401,8 @@ export interface PageViewOptions {
    * the final fallback. Defaults to empty.
    */
   readonly resolvedValues?: ReadonlyMap<string, string>;
+  /** Resolved chart series by element id for dynamic chart bindings. */
+  readonly resolvedCharts?: ReadonlyMap<string, ResolvedChart>;
   /**
    * Render mode (E4-S6): `'design'` exposes per-element/-table selection anchors
    * (see {@link designAnchorAttrs}); `'view'` (the default) renders static output
@@ -445,6 +451,7 @@ export function buildPageViewModel(
 
   const template = options?.template;
   const resolvedValues = options?.resolvedValues ?? EMPTY_VALUES;
+  const resolvedCharts = options?.resolvedCharts ?? EMPTY_CHARTS;
   const elementsById = template ? indexElements(template) : null;
   const defaultFont = template?.page.defaultFont ?? FALLBACK_FONT;
   const highlightQuery = options?.highlightQuery ?? '';
@@ -459,6 +466,7 @@ export function buildPageViewModel(
         placed,
         elementsById?.get(placed.id),
         resolvedValues,
+        resolvedCharts,
         defaultFont,
         dpi,
         highlightQuery,
@@ -501,6 +509,7 @@ export function buildPageViewModel(
 
 /** A stable empty map so the default path allocates nothing. */
 const EMPTY_VALUES: ReadonlyMap<string, string> = new Map();
+const EMPTY_CHARTS: ReadonlyMap<string, ResolvedChart> = new Map();
 
 // ---------------------------------------------------------------------------
 // Search highlighting (E8-S6) — the pure match-finding + segment split shared by
@@ -621,6 +630,7 @@ function toElementBoxView(
   placed: PlacedElement,
   source: TemplateElement | undefined,
   resolvedValues: ReadonlyMap<string, string>,
+  resolvedCharts: ReadonlyMap<string, ResolvedChart>,
   defaultFont: FontSpec,
   dpi: number,
   highlightQuery: string,
@@ -632,6 +642,7 @@ function toElementBoxView(
     placed,
     source,
     resolvedValues,
+    resolvedCharts,
     defaultFont,
     dpi,
     widthPx,
@@ -641,7 +652,7 @@ function toElementBoxView(
   );
   // Vertical alignment only realises for text (the only flex host box); other
   // types ignore it. Shapes paint their own fill/stroke via SVG, so box
-  // decoration (fill/border/padding) is meaningful for text and images only.
+  // decoration (fill/border/padding) is meaningful for text, images, and charts.
   const verticalAlign = content.kind === 'text' ? source?.style?.align?.vertical : undefined;
   const decorate = source && source.type !== 'shape';
   return {
@@ -665,6 +676,7 @@ function buildContent(
   placed: PlacedElement,
   source: TemplateElement | undefined,
   resolvedValues: ReadonlyMap<string, string>,
+  resolvedCharts: ReadonlyMap<string, ResolvedChart>,
   defaultFont: FontSpec,
   dpi: number,
   widthPx: number,
@@ -690,6 +702,22 @@ function buildContent(
       return buildShapeContent(source, dpi, widthPx, heightPx ?? 0);
     case 'image':
       return buildImageContent(placed, source, resolvedValues);
+    case 'chart': {
+      const pad = source.style?.padding;
+      const innerW = Math.max(20, widthPx - mmToPx((pad?.left ?? 0) + (pad?.right ?? 0), dpi));
+      const innerH = Math.max(
+        20,
+        (heightPx ?? 0) - mmToPx((pad?.top ?? 0) + (pad?.bottom ?? 0), dpi),
+      );
+      return buildChartContent(
+        source,
+        resolvedCharts.get(placed.id),
+        defaultFont,
+        dpi,
+        innerW,
+        innerH,
+      );
+    }
     case 'dataTable':
       // Data tables are rendered from `page.tables` slices by E4-S3, not here.
       return EMPTY_CONTENT;

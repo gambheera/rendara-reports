@@ -28,7 +28,7 @@ test.describe('viewer download source', () => {
       chunks.push(Buffer.from(chunk));
     }
     const parsed = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
-    expect(parsed.schemaVersion).toBe('1.0.0');
+    expect(parsed.schemaVersion).toBe('1.1.0');
     expect(parsed.metadata.name).toBe('Invoice — Acme Corp');
   });
 });

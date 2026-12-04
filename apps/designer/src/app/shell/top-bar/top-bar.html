@@ -28,6 +28,15 @@
   <button type="button" rdr-button variant="secondary" disabled>
     {{ i18n.t('topBar.importData') }}
   </button>
+  <label class="rdr-top-bar__grid-toggle">
+    <input
+      type="checkbox"
+      class="rdr-top-bar__grid-checkbox"
+      [checked]="showPageGrid()"
+      (change)="onGridToggle($event)"
+    />
+    <span>{{ i18n.t('topBar.showGrid') }}</span>
+  </label>
   <button type="button" rdr-button variant="secondary" (click)="enterPreview()">
     {{ i18n.t('topBar.preview') }}
   </button>

@@ -1,4 +1,4 @@
-import type { PaginatedDocument, Watermark } from '@rendara/report-engine';
+import type { PaginatedDocument, ResolvedChart, Watermark } from '@rendara/report-engine';
 import type { PageLayoutMode, PdfMetadata, ZoomSpec } from '@rendara/report-renderer';
 import type { RendaraTemplate, RendaraValidationError } from '@rendara/report-schema';
 
@@ -90,6 +90,8 @@ export interface PdfExportRequest {
   readonly template: RendaraTemplate;
   /** Resolved binding display strings by element id (from the engine resolver). */
   readonly resolvedValues: ReadonlyMap<string, string>;
+  /** Resolved chart series by element id (from the engine's `resolveChart`). */
+  readonly resolvedCharts?: ReadonlyMap<string, ResolvedChart>;
   /** The download filename (always ends in `.pdf`). */
   readonly filename: string;
   /** 1-based page numbers to include, in order; omit/undefined for every page. */
@@ -135,6 +137,8 @@ export interface ViewerConfig {
   readonly sourceFilename?: string;
   /** Initial visibility of the left thumbnail rail (E8-S7); the user can toggle it. Default `true`. */
   readonly thumbnails?: boolean;
+  /** Start the left thumbnail rail minimized to a compact thumbnail strip; the user can toggle it. Default `false`. */
+  readonly thumbnailsMinimized?: boolean;
 }
 
 /**
@@ -195,6 +199,7 @@ export const DEFAULT_VIEWER_CONFIG: Required<
   watermark: null,
   pageMode: 'continuous',
   thumbnails: true,
+  thumbnailsMinimized: false,
   pdfExporter: undefined,
   exportFilename: undefined,
   pdfMetadata: undefined,

@@ -29,3 +29,13 @@ body {
 .cdk-drag-animating {
   transition: transform 180ms cubic-bezier(0, 0, 0.2, 1);
 }
+
+/**
+ * Palette Insert tiles and Data-tab field rows create or bind an element on the
+ * canvas rather than sorting back into the left tools panel — disable CDK's
+ * return-to-placeholder fly-back transition so the preview vanishes at the drop point.
+ */
+.rdr-drag-preview--no-return.cdk-drag-animating {
+  transition: none;
+  opacity: 0;
+}

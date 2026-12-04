@@ -8,9 +8,49 @@
 <div class="rdr-viewer-shell">
   <!-- Left thumbnail rail (E8-S7: optional): one mini single-page render per page;
        the current page is outlined in the accent and reflected to assistive tech.
-       The toolbar Thumbnails toggle shows/hides it; when hidden it leaves the DOM. -->
+       The toolbar Thumbnails toggle shows/hides it; when hidden it leaves the DOM.
+       The rail header's minimize/expand toggle shrinks it to a compact strip while
+       keeping miniature page thumbnails visible and clickable. -->
   @if (thumbnailsOpen()) {
-  <nav class="rdr-viewer-rail" aria-label="Pages">
+  <nav
+    class="rdr-viewer-rail"
+    [class.rdr-viewer-rail--minimized]="thumbnailsMinimized()"
+    aria-label="Pages"
+  >
+    <div class="rdr-viewer-rail-header">
+      @if (!thumbnailsMinimized()) {
+      <span class="rdr-viewer-rail-title" aria-hidden="true">Pages</span>
+      }
+      <button
+        type="button"
+        class="rdr-viewer-rail-toggle"
+        [attr.aria-label]="
+          thumbnailsMinimized() ? 'Expand page thumbnails' : 'Minimize page thumbnails'
+        "
+        [attr.title]="
+          thumbnailsMinimized() ? 'Expand page thumbnails' : 'Minimize page thumbnails'
+        "
+        (click)="toggleThumbnailsMinimized()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          @if (thumbnailsMinimized()) {
+          <path d="m9 18 6-6-6-6" />
+          } @else {
+          <path d="m15 18-6-6 6-6" />
+          }
+        </svg>
+      </button>
+    </div>
     <ol class="rdr-viewer-rail-list">
       @for (n of pageNumbers(); track n) {
       <li>
@@ -26,18 +66,22 @@
                ("Go to page N") is its accessible name, so the full duplicate of the
                report's text is hidden from assistive tech (E10-S1) — without it a
                screen reader would read the entire report once per thumbnail. -->
-          <rdr-report-document
-            class="rdr-viewer-thumb-doc"
-            aria-hidden="true"
-            [document]="model.document"
-            [template]="model.template"
-            [resolvedValues]="model.resolvedValues"
-            [layout]="'single'"
-            [currentPage]="n"
-            [zoom]="'fit-width'"
-            [availableSize]="thumbnailSize()"
-            [direction]="direction()"
-          />
+          <span class="rdr-viewer-thumb-frame" [style]="thumbnailFrameStyle()" aria-hidden="true">
+            <rdr-report-document
+              class="rdr-viewer-thumb-doc"
+              aria-hidden="true"
+              [style]="thumbnailDocStyle()"
+              [document]="model.document"
+              [template]="model.template"
+              [resolvedValues]="model.resolvedValues"
+              [resolvedCharts]="model.resolvedCharts"
+              [layout]="'single'"
+              [currentPage]="n"
+              [zoom]="'fit-width'"
+              [availableSize]="thumbnailSize()"
+              [direction]="direction()"
+            />
+          </span>
           <span class="rdr-viewer-thumb-label" aria-hidden="true">{{ n }}</span>
         </button>
       </li>
@@ -369,6 +413,7 @@
         [document]="model.document"
         [template]="model.template"
         [resolvedValues]="model.resolvedValues"
+        [resolvedCharts]="model.resolvedCharts"
         [zoom]="zoomSpec()"
         [layout]="pageMode()"
         [currentPage]="currentPage()"
@@ -401,6 +446,7 @@
       [document]="model.document"
       [template]="model.template"
       [resolvedValues]="model.resolvedValues"
+      [resolvedCharts]="model.resolvedCharts"
       [layout]="'single'"
       [currentPage]="n"
       [zoom]="1"

@@ -219,8 +219,16 @@ describe('DesignerStore', () => {
             'tbl',
             {
               rows: [
-                { index: 0, data: { c1: 'a' }, cells: [{ columnKey: 'c1', value: { raw: 'a', formatted: 'a' } }] },
-                { index: 1, data: { c1: 'b' }, cells: [{ columnKey: 'c1', value: { raw: 'b', formatted: 'b' } }] },
+                {
+                  index: 0,
+                  data: { c1: 'a' },
+                  cells: [{ columnKey: 'c1', value: { raw: 'a', formatted: 'a' } }],
+                },
+                {
+                  index: 1,
+                  data: { c1: 'b' },
+                  cells: [{ columnKey: 'c1', value: { raw: 'b', formatted: 'b' } }],
+                },
               ],
               columnFooters: [],
               errors: [],

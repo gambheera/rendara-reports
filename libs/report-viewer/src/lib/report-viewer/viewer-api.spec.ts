@@ -45,6 +45,7 @@ describe('report-viewer public API contract (E7-S1)', () => {
       watermark: null,
       pageMode: 'continuous',
       thumbnails: true,
+      thumbnailsMinimized: false,
       pdfExporter: undefined,
       exportFilename: undefined,
       pdfMetadata: undefined,
@@ -69,6 +70,7 @@ describe('report-viewer public API contract (E7-S1)', () => {
       toolbar: { visible: false },
       watermark: null,
       pageMode: 'single',
+      thumbnailsMinimized: true,
     } satisfies ViewerConfig;
     const theme = { '--rdr-accent': '#4f46e5' } satisfies ViewerTheme;
 

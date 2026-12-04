@@ -47,12 +47,26 @@
         [document]="store.paginatedDocument()"
         [template]="store.template()"
         [resolvedValues]="preview.resolvedValues()"
+        [resolvedCharts]="preview.resolvedCharts()"
         [zoom]="store.zoom()"
         mode="design"
         layout="continuous"
       />
 
-      @if (isEmpty()) {
+      @if (showPageGrid()) {
+      <div class="rdr-canvas__page-grids" aria-hidden="true">
+        @for (idx of pageIndices(); track idx) {
+        <div
+          class="rdr-canvas__page-grid"
+          data-page-grid
+          [style.width.px]="pageBox().widthPx"
+          [style.height.px]="pageBox().heightPx"
+          [style.--rdr-grid-minor]="minorGridPx()"
+          [style.--rdr-grid-major]="majorGridPx()"
+        ></div>
+        }
+      </div>
+      } @if (isEmpty()) {
       <div
         class="rdr-canvas__empty"
         [style.width.px]="pageBox().widthPx"
@@ -62,6 +76,12 @@
         <p class="rdr-canvas__empty-text">Drag a control here to begin</p>
       </div>
       }
+
+      <rdr-margin-guides
+        class="rdr-canvas__margins"
+        [style.width.px]="pageBox().widthPx"
+        [style.height.px]="pageBox().heightPx"
+      />
 
       <rdr-selection-overlay
         class="rdr-canvas__overlay"

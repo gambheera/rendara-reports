@@ -170,10 +170,13 @@ export class SelectionOverlay {
     let lastPrimary: string | undefined;
     effect(() => {
       const primary = this.selectedElements()[0]?.id;
-      if (primary !== undefined && primary !== lastPrimary) {
-        this.boxRef()?.nativeElement.focus({ preventScroll: true });
+      const box = this.boxRef()?.nativeElement;
+      if (primary !== undefined && box !== undefined && primary !== lastPrimary) {
+        box.focus({ preventScroll: true });
+        lastPrimary = primary;
+      } else if (primary === undefined) {
+        lastPrimary = undefined;
       }
-      lastPrimary = primary;
     });
   }
 

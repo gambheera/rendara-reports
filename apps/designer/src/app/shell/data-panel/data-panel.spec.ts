@@ -101,4 +101,23 @@ describe('DataPanel', () => {
     view.detectChanges();
     expect(screen.getByRole('button', { name: 'Replace' })).toBeTruthy();
   });
+
+  it('renders a root-level JSON array as a draggable $ [ ] array node with item fields', async () => {
+    const view = await render(DataPanel);
+
+    await selectFile(
+      view,
+      JSON.stringify([
+        { description: 'Widget', amount: 10 },
+        { description: 'Gadget', amount: 20 },
+      ]),
+      'items.json',
+    );
+
+    await waitFor(() => expect(screen.getByRole('tree')).toBeTruthy());
+    expect(screen.getByText('$')).toBeTruthy();
+    expect(screen.getByLabelText('Drag $ to bind an element')).toBeTruthy();
+    expect(screen.getByText('description')).toBeTruthy();
+    expect(screen.getByText('amount')).toBeTruthy();
+  });
 });

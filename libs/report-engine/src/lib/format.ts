@@ -373,10 +373,7 @@ function formatCustomDate(date: Date, pattern: string, ctx: ResolvedOptions): st
     ss: () => parts.second,
     s: () => String(Number(parts.second)),
   };
-  return pattern.replace(
-    /yyyy|yy|MMMM|MMM|MM|M|dd|d|HH|H|mm|m|ss|s/g,
-    (match) => tokens[match](),
-  );
+  return pattern.replace(/yyyy|yy|MMMM|MMM|MM|M|dd|d|HH|H|mm|m|ss|s/g, (match) => tokens[match]());
 }
 
 interface DateParts {

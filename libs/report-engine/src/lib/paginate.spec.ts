@@ -19,9 +19,7 @@ import { mmToPx, ptToPx } from './units';
 
 /** The single data-table element in a template's body. */
 function tableOf(template: RendaraTemplate): DataTableElement {
-  const el = template.body.elements.find(
-    (e): e is DataTableElement => e.type === 'dataTable',
-  );
+  const el = template.body.elements.find((e): e is DataTableElement => e.type === 'dataTable');
   if (!el) {
     throw new Error('template is expected to contain a data table');
   }
@@ -81,7 +79,11 @@ function makeTemplateWithBands(
   header: TemplateElement[],
   footer: TemplateElement[],
 ): RendaraTemplate {
-  return { ...makeTemplate(page, body), header: { elements: header }, footer: { elements: footer } };
+  return {
+    ...makeTemplate(page, body),
+    header: { elements: header },
+    footer: { elements: footer },
+  };
 }
 
 /** A footer text element carrying the page-number tokens. */
@@ -183,8 +185,13 @@ function groupedTable(opts: {
 }
 
 /** `n` rows all in one `region`, so the single group spans pages when `n` is large. */
-function oneRegion(n: number, region = 'North'): { items: { region: string; name: string; amt: number }[] } {
-  return { items: Array.from({ length: n }, (_, i) => ({ region, name: `Item ${i}`, amt: i + 1 })) };
+function oneRegion(
+  n: number,
+  region = 'North',
+): { items: { region: string; name: string; amt: number }[] } {
+  return {
+    items: Array.from({ length: n }, (_, i) => ({ region, name: `Item ${i}`, amt: i + 1 })),
+  };
 }
 
 /** Three regions of four rows each, in source (grouped) order. */
@@ -270,8 +277,7 @@ describe('paginate — breaks the table across pages', () => {
     const resolved = await resolveDataTable(table, rows(12));
     const doc = paginate(template, new Map([[table.id, resolved]]));
 
-    const contentBottomPx =
-      doc.geometry.pagePx.heightPx - doc.geometry.printable.bottomPx;
+    const contentBottomPx = doc.geometry.pagePx.heightPx - doc.geometry.printable.bottomPx;
     for (const page of doc.pages) {
       for (const slice of page.tables) {
         for (const row of slice.rows) {
@@ -456,12 +462,7 @@ describe('paginate — fixed body elements', () => {
 describe('paginate — page chrome (E3-S5)', () => {
   it('repeats the header and footer bands on every page', async () => {
     const table = oneColumnTable({ topMm: 10, widthMm: 100 });
-    const template = makeTemplateWithBands(
-      SMALL,
-      [table],
-      [headerTitle()],
-      [pageNumberFooter()],
-    );
+    const template = makeTemplateWithBands(SMALL, [table], [headerTitle()], [pageNumberFooter()]);
     const resolved = await resolveDataTable(table, rows(12));
     const doc = paginate(template, new Map([[table.id, resolved]]));
 
@@ -486,12 +487,7 @@ describe('paginate — page chrome (E3-S5)', () => {
   });
 
   it('resolves "Page 1 of 1" on a single-page document', () => {
-    const template = makeTemplateWithBands(
-      SMALL,
-      [],
-      [headerTitle()],
-      [pageNumberFooter()],
-    );
+    const template = makeTemplateWithBands(SMALL, [], [headerTitle()], [pageNumberFooter()]);
     const doc = paginate(template, new Map());
 
     expect(doc.pageCount).toBe(1);
@@ -499,12 +495,7 @@ describe('paginate — page chrome (E3-S5)', () => {
   });
 
   it('leaves token-free text untouched (resolvedText is null)', () => {
-    const template = makeTemplateWithBands(
-      SMALL,
-      [],
-      [headerTitle()],
-      [pageNumberFooter()],
-    );
+    const template = makeTemplateWithBands(SMALL, [], [headerTitle()], [pageNumberFooter()]);
     const doc = paginate(template, new Map());
 
     // The static header carries no page token, so it gets no override.

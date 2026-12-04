@@ -116,12 +116,48 @@
   border-radius: 2px;
 }
 
+/* Non-printing alignment grid overlaid on each page sheet when Show grid is checked. */
+.rdr-canvas__page-grids {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  pointer-events: none;
+}
+
+.rdr-canvas__page-grid {
+  box-sizing: border-box;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(79, 70, 229, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 70, 229, 0.14) 1px, transparent 1px),
+    linear-gradient(to right, rgba(100, 116, 139, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100, 116, 139, 0.08) 1px, transparent 1px);
+  background-size:
+    var(--rdr-grid-major) var(--rdr-grid-major),
+    var(--rdr-grid-major) var(--rdr-grid-major),
+    var(--rdr-grid-minor) var(--rdr-grid-minor),
+    var(--rdr-grid-minor) var(--rdr-grid-minor);
+}
+
+/* Interactive margin guides over the first page sheet (below selection handles). */
+.rdr-canvas__margins {
+  position: absolute;
+  top: var(--pad);
+  left: var(--pad);
+  z-index: 2;
+}
+
 /* Selection overlay, laid over the first page sheet (same origin as the sheet:
    the pages area's --pad inset). Click-through except its own box + handles. */
 .rdr-canvas__overlay {
   position: absolute;
   top: var(--pad);
   left: var(--pad);
+  z-index: 3;
 }
 
 /* Marquee (rubber-band) rectangle, drawn over the canvas while multi-selecting.

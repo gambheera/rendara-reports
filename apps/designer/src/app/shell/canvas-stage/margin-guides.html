@@ -1,0 +1,53 @@
+@for (g of guides(); track g.side) {
+<!-- Draggable margin line across the sheet (non-focusable; keyboard path is the slider handle). -->
+<div
+  class="rdr-margin-guides__rail rdr-margin-guides__rail--{{ g.side }}"
+  [class.rdr-margin-guides__rail--active]="
+    draggingSide() === g.side || activeSide() === g.side
+  "
+  [attr.data-margin-rail]="g.side"
+  aria-hidden="true"
+  [style.top.px]="g.horizontalAxis ? 0 : g.offsetPx"
+  [style.left.px]="g.horizontalAxis ? g.offsetPx : 0"
+  (pointerenter)="onEnter(g.side)"
+  (pointerleave)="onLeave(g.side)"
+  (pointerdown)="onRailPointerDown($event, g.side)"
+></div>
+
+<!-- Accessible 24×24px gutter slider handle for dragging or keyboard-nudging each margin. -->
+<div
+  class="rdr-margin-guides__handle rdr-margin-guides__handle--{{ g.side }}"
+  [class.rdr-margin-guides__handle--active]="
+    draggingSide() === g.side || activeSide() === g.side
+  "
+  role="slider"
+  tabindex="0"
+  [attr.data-margin-handle]="g.side"
+  [attr.aria-label]="g.label"
+  [attr.aria-orientation]="g.horizontalAxis ? 'horizontal' : 'vertical'"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="g.maxMm"
+  [attr.aria-valuenow]="g.valueMm"
+  [attr.aria-valuetext]="g.valueMm + ' mm'"
+  [attr.title]="g.label + ': ' + g.valueMm + ' mm (drag or use arrow keys)'"
+  [style.top.px]="g.horizontalAxis ? -24 : g.offsetPx - 12"
+  [style.left.px]="g.horizontalAxis ? g.offsetPx - 12 : -24"
+  (pointerenter)="onEnter(g.side)"
+  (pointerleave)="onLeave(g.side)"
+  (focus)="onEnter(g.side)"
+  (blur)="onLeave(g.side)"
+  (pointerdown)="onHandlePointerDown($event, g.side)"
+  (keydown)="onHandleKeyDown($event, g.side)"
+>
+  <span class="rdr-margin-guides__grip" aria-hidden="true"></span>
+</div>
+} @if (activeGuide(); as active) {
+<div
+  class="rdr-margin-guides__badge"
+  aria-hidden="true"
+  [style.top.px]="active.horizontalAxis ? 8 : active.offsetPx + 6"
+  [style.left.px]="active.horizontalAxis ? active.offsetPx + 6 : 8"
+>
+  {{ active.label }} · {{ active.valueMm }} mm
+</div>
+}

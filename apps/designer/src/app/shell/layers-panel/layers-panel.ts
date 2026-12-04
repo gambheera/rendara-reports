@@ -19,6 +19,7 @@ const TYPE_LABEL: Record<TemplateElement['type'], string> = {
   shape: 'Shape',
   image: 'Image',
   dataTable: 'Data table',
+  chart: 'Chart',
 };
 
 /**

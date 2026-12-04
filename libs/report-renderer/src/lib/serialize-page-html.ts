@@ -22,6 +22,7 @@
  */
 
 import { slotSize, type DocumentViewModel } from './document-view-model';
+import type { ChartContentView } from './chart-view-model';
 import {
   designAnchorAttrs,
   elementStyle,
@@ -172,7 +173,7 @@ function serializeBox(box: ElementBoxView, mode: RenderMode): string {
   );
 }
 
-/** Serializes the inner content of a box (text run / SVG shape / image / nothing). */
+/** Serializes the inner content of a box (text run / SVG shape / image / chart / nothing). */
 function serializeContent(content: ElementContentView): string {
   switch (content.kind) {
     case 'text':
@@ -187,9 +188,61 @@ function serializeContent(content: ElementContentView): string {
         : `<img class="rdr-image" src="${escapeAttr(content.src)}" alt="" style="${escapeAttr(
             inlineStyle(content.imageStyle),
           )}" />`;
+    case 'chart':
+      return serializeChart(content);
     case 'empty':
       return '';
   }
+}
+
+/** Serializes a pure SVG chart view using the same primitives as ReportRenderer. */
+function serializeChart(content: ChartContentView): string {
+  const open =
+    `<svg class="rdr-chart" role="img" aria-label="${escapeAttr(content.ariaLabel)}" ` +
+    `width="${content.svgWidthPx}" height="${content.svgHeightPx}" ` +
+    `viewBox="0 0 ${content.svgWidthPx} ${content.svgHeightPx}" ` +
+    `style="display: block; width: 100%; height: 100%; overflow: hidden">`;
+  const lines = content.lines
+    .map(
+      (ln) =>
+        `<line x1="${ln.x1}" y1="${ln.y1}" x2="${ln.x2}" y2="${ln.y2}" ` +
+        `stroke="${escapeAttr(ln.stroke)}" stroke-width="${ln.widthPx}"` +
+        (ln.dashed ? ' stroke-dasharray="3 3"' : '') +
+        ` />`,
+    )
+    .join('');
+  const paths = content.paths
+    .map(
+      (p) =>
+        `<path d="${escapeAttr(p.d)}" fill="${escapeAttr(p.fill ?? 'none')}"` +
+        (p.fillOpacity !== undefined ? ` fill-opacity="${p.fillOpacity}"` : '') +
+        ` stroke="${escapeAttr(p.stroke ?? 'none')}" stroke-width="${p.strokeWidthPx ?? 0}" />`,
+    )
+    .join('');
+  const rects = content.rects
+    .map(
+      (r) =>
+        `<rect x="${r.x}" y="${r.y}" width="${r.width}" height="${r.height}" ` +
+        `fill="${escapeAttr(r.fill)}"${r.rx !== undefined ? ` rx="${r.rx}"` : ''} />`,
+    )
+    .join('');
+  const circles = content.circles
+    .map(
+      (c) =>
+        `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" fill="${escapeAttr(c.fill)}" ` +
+        `stroke="${escapeAttr(c.stroke ?? 'none')}" stroke-width="${c.strokeWidthPx ?? 0}" />`,
+    )
+    .join('');
+  const texts = content.texts
+    .map(
+      (t) =>
+        `<text x="${t.x}" y="${t.y}" font-family="${escapeAttr(t.fontFamily)}" ` +
+        `font-size="${t.fontSizePx}" font-weight="${t.fontWeight}" ` +
+        `fill="${escapeAttr(t.fill)}" text-anchor="${t.anchor}" ` +
+        `dominant-baseline="central">${escapeText(t.text)}</text>`,
+    )
+    .join('');
+  return `${open}${lines}${paths}${rects}${circles}${texts}</svg>`;
 }
 
 /** Serializes a shape as an inline `<svg>` with the same primitives the component binds. */

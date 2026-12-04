@@ -48,6 +48,7 @@ have the context behind the code.
 | [0024](0024-cross-browser-visual-matrix.md)           | Cross-browser fidelity: a three-engine (Blink/Gecko/WebKit) visual matrix over the screen + print goldens, per-engine baselines, CI seed job (regression gate deferred to E10-S6) | Accepted | E10-S5 |
 | [0025](0025-comprehensive-visual-gate.md)             | Comprehensive visual gate: committed-baseline diff + `--repeat-each` determinism pass + a spec-derived completeness guard, self-arming over the seeding bootstrap | Accepted | E10-S6 |
 | [0026](0026-release-publish-pipeline.md)              | v1.0.0 publish pipeline: CI `npm publish` of the verified dists + release tags (not `changeset publish`), idempotent + provenance, post-publish registry clean-room | Accepted | E10-S7 |
+| [0027](0027-chart-element-and-schema-1-1.md)          | Native `chart` element (`@rendara/report-schema@1.1.0`) with zero-dependency SVG & vector PDF rendering | Accepted | Post-v1 |
 
 > **Numbering note:** ADRs 0001–0004 were written first, during E0-S5…S8, each
 > recording one Epic 0 tooling decision. The foundational stack/architecture ADR

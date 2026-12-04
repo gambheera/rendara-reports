@@ -117,10 +117,7 @@ const BAND_ORDER: Readonly<Record<BandName, number>> = {
  * element as an absolute-px box in paint order. See the module overview for the
  * coordinate system, z-order and clipping rules.
  */
-export function layoutStaticPage(
-  template: RendaraTemplate,
-  dpi: number = DEFAULT_DPI
-): PageLayout {
+export function layoutStaticPage(template: RendaraTemplate, dpi: number = DEFAULT_DPI): PageLayout {
   const geometry = computePageGeometry(template.page, dpi);
 
   const elements: LaidOutElement[] = [];
@@ -140,7 +137,7 @@ function layoutElement(
   element: TemplateElement,
   band: BandName,
   order: number,
-  geometry: PageGeometry
+  geometry: PageGeometry,
 ): LaidOutElement {
   const { dpi, pagePx } = geometry;
   const { xMm, yMm, wMm, hMm } = element.frame;

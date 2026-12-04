@@ -75,7 +75,68 @@
     </svg>
     } @case ('image') { @if (content.src; as src) {
     <img class="rdr-image" [src]="src" alt="" [style]="content.imageStyle" />
-    } } }
+    } } @case ('chart') {
+    <svg
+      class="rdr-chart"
+      role="img"
+      [attr.aria-label]="content.ariaLabel"
+      [attr.width]="content.svgWidthPx"
+      [attr.height]="content.svgHeightPx"
+      [attr.viewBox]="'0 0 ' + content.svgWidthPx + ' ' + content.svgHeightPx"
+      style="display: block; width: 100%; height: 100%; overflow: hidden"
+    >
+      @for (ln of content.lines; track $index) {
+      <line
+        [attr.x1]="ln.x1"
+        [attr.y1]="ln.y1"
+        [attr.x2]="ln.x2"
+        [attr.y2]="ln.y2"
+        [attr.stroke]="ln.stroke"
+        [attr.stroke-width]="ln.widthPx"
+        [attr.stroke-dasharray]="ln.dashed ? '3 3' : null"
+      />
+      } @for (p of content.paths; track $index) {
+      <path
+        [attr.d]="p.d"
+        [attr.fill]="p.fill ?? 'none'"
+        [attr.fill-opacity]="p.fillOpacity ?? null"
+        [attr.stroke]="p.stroke ?? 'none'"
+        [attr.stroke-width]="p.strokeWidthPx ?? 0"
+      />
+      } @for (r of content.rects; track $index) {
+      <rect
+        [attr.x]="r.x"
+        [attr.y]="r.y"
+        [attr.width]="r.width"
+        [attr.height]="r.height"
+        [attr.fill]="r.fill"
+        [attr.rx]="r.rx ?? null"
+      />
+      } @for (c of content.circles; track $index) {
+      <circle
+        [attr.cx]="c.cx"
+        [attr.cy]="c.cy"
+        [attr.r]="c.r"
+        [attr.fill]="c.fill"
+        [attr.stroke]="c.stroke ?? 'none'"
+        [attr.stroke-width]="c.strokeWidthPx ?? 0"
+      />
+      } @for (t of content.texts; track $index) {
+      <text
+        [attr.x]="t.x"
+        [attr.y]="t.y"
+        [attr.font-family]="t.fontFamily"
+        [attr.font-size]="t.fontSizePx"
+        [attr.font-weight]="t.fontWeight"
+        [attr.fill]="t.fill"
+        [attr.text-anchor]="t.anchor"
+        dominant-baseline="central"
+      >
+        {{ t.text }}
+      </text>
+      }
+    </svg>
+    } }
   </div>
   } @for (table of model.tables; track table.elementId) {
   <div

@@ -19,7 +19,11 @@ async function boxOf(locator: Locator): Promise<{
  * from mouse down → stepped move (past the 5 px threshold) → up.
  */
 async function dragTileTo(page: Page, label: string, target: { x: number; y: number }) {
-  const box = await boxOf(page.getByRole('button', { name: label }));
+  // Wait for any previous CDK drag preview return animation to clear from document.body.
+  await expect(page.locator('.cdk-drag-preview')).toHaveCount(0);
+  const tile = page.getByRole('button', { name: label, exact: true });
+  await tile.scrollIntoViewIfNeeded();
+  const box = await boxOf(tile);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(target.x, target.y, { steps: 12 });
@@ -45,13 +49,31 @@ test.describe('Palette create', () => {
     await expect(page.locator('[data-element-id]')).toHaveCount(1);
   });
 
-  test('drops a Text control onto the canvas at the drop point', async ({ page }) => {
+  test('drops a Text control onto the canvas at the drop point without flying back', async ({
+    page,
+  }) => {
     await page.goto('/');
 
     const sheet = await boxOf(page.locator('[data-page-number="1"]').first());
     const target = { x: sheet.x + 150, y: sheet.y + 150 };
 
-    await dragTileTo(page, 'Add Text', target);
+    // Start dragging manually so we can inspect the live preview class before release.
+    const tile = page.getByRole('button', { name: 'Add Text' });
+    const tileBox = await boxOf(tile);
+    await page.mouse.move(tileBox.x + tileBox.width / 2, tileBox.y + tileBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y, { steps: 12 });
+
+    const preview = page.locator('.cdk-drag-preview.rdr-drag-preview--no-return');
+    await expect(preview).toHaveCount(1);
+
+    await page.mouse.up();
+    // With transition: none on .rdr-drag-preview--no-return.cdk-drag-animating, CDK
+    // removes the preview immediately instead of animating for 180ms back to the sidebar.
+    const lingeringCount = await page.evaluate(
+      () => document.querySelectorAll('.cdk-drag-preview').length,
+    );
+    expect(lingeringCount).toBe(0);
 
     const element = page.locator('[data-element-id]').first();
     await expect(element).toBeVisible();
@@ -75,12 +97,28 @@ test.describe('Palette create', () => {
     await dragTileTo(page, 'Add Data Table', { x: sheet.x + 150, y: sheet.y + 360 });
     await expect(page.getByText('Drag a control here to begin')).toBeHidden();
 
-    // The five fixed controls each render a selectable element box on the sheet.
-    const fixedTiles = ['Add Text', 'Add Image', 'Add Line', 'Add Rectangle', 'Add Ellipse'];
-    let y = sheet.y + 120;
+    // Every fixed control (Basic + Typography & Document + Charts) renders a selectable element box on the sheet.
+    const fixedTiles = [
+      'Add Text',
+      'Add Image',
+      'Add Line',
+      'Add Rectangle',
+      'Add Ellipse',
+      'Add Heading',
+      'Add Subheading',
+      'Add Callout Note',
+      'Add Status Badge',
+      'Add Quote',
+      'Add Page Number',
+      'Add Bar Chart',
+      'Add Line Chart',
+      'Add Pie Chart',
+      'Add Donut Chart',
+    ];
+    let y = sheet.y + 60;
     for (const label of fixedTiles) {
       await dragTileTo(page, label, { x: sheet.x + 150, y });
-      y += 28;
+      y += 18;
     }
     await expect(page.locator('[data-element-id]')).toHaveCount(fixedTiles.length);
   });

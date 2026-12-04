@@ -13,15 +13,33 @@ describe('PalettePanel', () => {
     expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Insert', 'Layers', 'Data']);
   });
 
-  it('opens on the Insert tab with the v1 palette only', async () => {
+  it('opens on the Insert tab with Basic, Typography & Document, Data, and Charts sections', async () => {
     await render(PalettePanel);
 
     expect(screen.getByRole('tab', { name: 'Insert' }).getAttribute('aria-selected')).toBe('true');
-    for (const label of ['Text', 'Image', 'Line', 'Rectangle', 'Ellipse', 'Data Table']) {
+    for (const heading of ['Basic', 'Typography & Document', 'Data', 'Charts']) {
+      expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
+    }
+    for (const label of [
+      'Text',
+      'Image',
+      'Line',
+      'Rectangle',
+      'Ellipse',
+      'Heading',
+      'Subheading',
+      'Callout Note',
+      'Status Badge',
+      'Quote',
+      'Page Number',
+      'Data Table',
+      'Bar Chart',
+      'Line Chart',
+      'Pie Chart',
+      'Donut Chart',
+    ]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
-    // Future-epic controls must not appear (brief §12.3.4).
-    expect(screen.queryByText('Chart')).toBeNull();
     expect(screen.queryByText('QR Code')).toBeNull();
   });
 
@@ -52,7 +70,17 @@ describe('PalettePanel', () => {
     { label: 'Add Line', kind: 'line', type: 'shape' },
     { label: 'Add Rectangle', kind: 'rect', type: 'shape' },
     { label: 'Add Ellipse', kind: 'ellipse', type: 'shape' },
+    { label: 'Add Heading', kind: 'heading', type: 'text' },
+    { label: 'Add Subheading', kind: 'subheading', type: 'text' },
+    { label: 'Add Callout Note', kind: 'callout', type: 'text' },
+    { label: 'Add Status Badge', kind: 'badge', type: 'text' },
+    { label: 'Add Quote', kind: 'quote', type: 'text' },
+    { label: 'Add Page Number', kind: 'pageNumber', type: 'text' },
     { label: 'Add Data Table', kind: 'dataTable', type: 'dataTable' },
+    { label: 'Add Bar Chart', kind: 'barChart', type: 'chart' },
+    { label: 'Add Line Chart', kind: 'lineChart', type: 'chart' },
+    { label: 'Add Pie Chart', kind: 'pieChart', type: 'chart' },
+    { label: 'Add Donut Chart', kind: 'donutChart', type: 'chart' },
   ];
 
   for (const { label, type } of KIND_BY_LABEL) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldNode } from '@rendara/report-engine';
-import { filterFieldTree, parseSampleData } from './sample-data';
+import { displayFieldTreeRoot, filterFieldTree, parseSampleData } from './sample-data';
 
 describe('parseSampleData', () => {
   it('parses and introspects a nested object document', () => {
@@ -92,5 +92,30 @@ describe('filterFieldTree', () => {
 
   it('returns null when nothing matches', () => {
     expect(filterFieldTree(sampleTree(), 'zzz')).toBeNull();
+  });
+});
+
+describe('displayFieldTreeRoot', () => {
+  it('exposes a top-level array root as a bindable $ array node while preserving object roots', () => {
+    const arrParsed = parseSampleData(
+      JSON.stringify([{ description: 'Widget', amount: 10 }]),
+      'items.json',
+    );
+    expect(arrParsed.ok).toBe(true);
+    if (!arrParsed.ok) return;
+
+    const displayRoot = displayFieldTreeRoot(arrParsed.data.root);
+    expect(displayRoot.name).toBe('$');
+    expect(displayRoot.path).toBe('$');
+    expect(displayRoot.kind).toBe('array');
+
+    // Filtering keeps the $ root ancestor when an item field matches.
+    const filtered = filterFieldTree(displayRoot, 'amount');
+    expect(filtered?.name).toBe('$');
+    expect(filtered?.children?.[0].children?.map((c) => c.name)).toEqual(['amount']);
+
+    // Object roots pass through by reference.
+    const objRoot = sampleTree();
+    expect(displayFieldTreeRoot(objRoot)).toBe(objRoot);
   });
 });

@@ -48,8 +48,7 @@ export const RDR_THEME_TOKENS: Readonly<Record<string, string>> = {
   /** Page sheet fill fallback (the `background` input still wins when supplied). */
   '--rdr-page-background': '#ffffff',
   /** Drop shadow under each page sheet. */
-  '--rdr-page-shadow':
-    '0 1px 3px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.12)',
+  '--rdr-page-shadow': '0 1px 3px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.12)',
   /** Colour of the (non-printing) printable-area guide outline. */
   '--rdr-printable-guide': 'rgba(79, 70, 229, 0.25)',
   /** Gap between stacked page sheets in continuous layout. */

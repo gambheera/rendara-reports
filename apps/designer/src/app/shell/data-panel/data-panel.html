@@ -43,9 +43,11 @@
   cdkDropListSortingDisabled
   [cdkDropListConnectedTo]="[canvasDropListId]"
 >
-  @for (child of root.children; track child.name) {
+  @if (root.kind === 'object') { @for (child of root.children; track child.name) {
   <rdr-field-tree-node [node]="child" [level]="1" />
   } @empty {
+  <rdr-field-tree-node [node]="root" [level]="1" />
+  } } @else {
   <rdr-field-tree-node [node]="root" [level]="1" />
   }
 </div>

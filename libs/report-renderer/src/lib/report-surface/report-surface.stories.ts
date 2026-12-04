@@ -45,7 +45,10 @@ const resolved: ResolvedDataTable = {
       key: region,
       keyValue: region,
       rows: groupRows,
-      header: { label: { raw: `Region: ${region}`, formatted: `Region: ${region}` }, aggregates: [] },
+      header: {
+        label: { raw: `Region: ${region}`, formatted: `Region: ${region}` },
+        aggregates: [],
+      },
       footer: {
         aggregates: [
           { columnKey: 'units', value: { raw: '80', formatted: '80' } },
@@ -90,7 +93,9 @@ const document = paginate(goldenTabularReportTemplate, new Map([['el_rpt_table',
     `,
   ],
   template: `<div class="hostile">
-    <p class="victim">Host content (the renderer must not restyle me, and I must not reach inside).</p>
+    <p class="victim">
+      Host content (the renderer must not restyle me, and I must not reach inside).
+    </p>
     <rdr-report-surface [document]="doc" [template]="template" [zoom]="0.5" />
   </div>`,
 })

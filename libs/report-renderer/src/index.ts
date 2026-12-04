@@ -21,6 +21,7 @@ export * from './lib/renderer-styles';
 // per-type content views and `sanitizeImageUrl`: the single layout->style->content
 // source for the component and the headless serializer (E4-S1/E4-S2).
 export * from './lib/page-view-model';
+export * from './lib/chart-view-model';
 
 // Pure document view-model + zoom resolution (E4-S4): the N-page model and the
 // fit-width/fit-page/% -> scale-factor math shared by the component and serializer.

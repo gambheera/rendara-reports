@@ -25,11 +25,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Gzipped-size budget for the FESM, in KiB. Current size is ~58 KB gzip; this
-// leaves ~13% headroom to catch a meaningful regression (a heavy dep, a lost
-// tree-shake) rather than small deltas. Bump deliberately (with review) when a
-// real feature grows the bundle — the override env var is for CI experiments.
-const BUDGET_GZIP_KB = Number(process.env.VIEWER_BUNDLE_BUDGET_GZIP_KB ?? 65);
+// Gzipped-size budget for the FESM, in KiB. Raised from 65 -> 72 KiB in ADR 0027
+// when schema 1.1.0 + engine/SVG/PDF chart rendering landed (~65.3 KB gzip with
+// zero external chart deps), preserving ~10% headroom to catch real regressions
+// (a heavy dep, a lost tree-shake). Bump deliberately (with review) when a real
+// feature grows the bundle — the override env var is for CI experiments.
+const BUDGET_GZIP_KB = Number(process.env.VIEWER_BUNDLE_BUDGET_GZIP_KB ?? 72);
 
 // Fixed max compression so the measured number is reproducible across machines.
 const GZIP_LEVEL = 9;

@@ -25,6 +25,7 @@ export const defaultPdfExporter: PdfExporter = {
       document: request.document,
       template: request.template,
       resolvedValues: request.resolvedValues,
+      resolvedCharts: request.resolvedCharts,
       pages: request.pages,
       includeWatermark: request.includeWatermark,
       metadata: request.metadata,

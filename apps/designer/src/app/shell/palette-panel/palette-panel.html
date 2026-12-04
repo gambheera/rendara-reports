@@ -36,6 +36,29 @@
         type="button"
         class="rdr-palette__item"
         cdkDrag
+        cdkDragPreviewClass="rdr-drag-preview--no-return"
+        [cdkDragData]="item.kind"
+        [attr.aria-label]="'Add ' + item.label"
+        (pointerdown)="onPointerDown()"
+        (cdkDragStarted)="onDragStarted()"
+        (click)="addOnClick(item.kind)"
+      >
+        <span class="rdr-palette__item-glyph" aria-hidden="true">{{ item.glyph }}</span>
+        <span class="rdr-palette__item-label">{{ item.label }}</span>
+        <span class="rdr-palette__placeholder" *cdkDragPlaceholder></span>
+      </button>
+      }
+    </div>
+  </section>
+  <section class="rdr-palette__group">
+    <h2 class="rdr-palette__group-title">Typography &amp; Document</h2>
+    <div class="rdr-palette__grid">
+      @for (item of typographyItems; track item.kind) {
+      <button
+        type="button"
+        class="rdr-palette__item"
+        cdkDrag
+        cdkDragPreviewClass="rdr-drag-preview--no-return"
         [cdkDragData]="item.kind"
         [attr.aria-label]="'Add ' + item.label"
         (pointerdown)="onPointerDown()"
@@ -57,6 +80,29 @@
         type="button"
         class="rdr-palette__item"
         cdkDrag
+        cdkDragPreviewClass="rdr-drag-preview--no-return"
+        [cdkDragData]="item.kind"
+        [attr.aria-label]="'Add ' + item.label"
+        (pointerdown)="onPointerDown()"
+        (cdkDragStarted)="onDragStarted()"
+        (click)="addOnClick(item.kind)"
+      >
+        <span class="rdr-palette__item-glyph" aria-hidden="true">{{ item.glyph }}</span>
+        <span class="rdr-palette__item-label">{{ item.label }}</span>
+        <span class="rdr-palette__placeholder" *cdkDragPlaceholder></span>
+      </button>
+      }
+    </div>
+  </section>
+  <section class="rdr-palette__group">
+    <h2 class="rdr-palette__group-title">Charts</h2>
+    <div class="rdr-palette__grid">
+      @for (item of chartItems; track item.kind) {
+      <button
+        type="button"
+        class="rdr-palette__item"
+        cdkDrag
+        cdkDragPreviewClass="rdr-drag-preview--no-return"
         [cdkDragData]="item.kind"
         [attr.aria-label]="'Add ' + item.label"
         (pointerdown)="onPointerDown()"

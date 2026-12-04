@@ -70,9 +70,7 @@ describe('resolvePageDimensionsMm (E1-S2)', () => {
   });
 
   it('matches the published NAMED_PAGE_SIZES_MM table in portrait', () => {
-    expect(resolvePageDimensionsMm('A4', 'portrait')).toEqual(
-      NAMED_PAGE_SIZES_MM.A4
-    );
+    expect(resolvePageDimensionsMm('A4', 'portrait')).toEqual(NAMED_PAGE_SIZES_MM.A4);
   });
 
   it('takes custom sizes literally regardless of orientation', () => {
@@ -138,16 +136,14 @@ describe('validatePageSettings custom-size validation (E1-S2)', () => {
   it('rejects a non-positive custom width', () => {
     const page: Page = { ...base, size: { widthMm: 0, heightMm: 200 } };
     const errors = validatePageSettings(page);
-    expect(errors).toContainEqual(
-      expect.objectContaining({ path: 'page.size.widthMm' })
-    );
+    expect(errors).toContainEqual(expect.objectContaining({ path: 'page.size.widthMm' }));
     expect(isValidPageSettings(page)).toBe(false);
   });
 
   it('rejects a negative custom height', () => {
     const page: Page = { ...base, size: { widthMm: 120, heightMm: -5 } };
     expect(validatePageSettings(page)).toContainEqual(
-      expect.objectContaining({ path: 'page.size.heightMm' })
+      expect.objectContaining({ path: 'page.size.heightMm' }),
     );
   });
 
@@ -169,7 +165,7 @@ describe('validatePageSettings margins & font (E1-S2)', () => {
       marginsMm: { ...DEFAULT_MARGINS_MM, left: -1 },
     };
     expect(validatePageSettings(page)).toContainEqual(
-      expect.objectContaining({ path: 'page.marginsMm.left' })
+      expect.objectContaining({ path: 'page.marginsMm.left' }),
     );
   });
 
@@ -182,7 +178,7 @@ describe('validatePageSettings margins & font (E1-S2)', () => {
       expect.objectContaining({
         path: 'page.marginsMm',
         message: expect.stringContaining('horizontal content area'),
-      })
+      }),
     );
   });
 
@@ -195,7 +191,7 @@ describe('validatePageSettings margins & font (E1-S2)', () => {
       expect.objectContaining({
         path: 'page.marginsMm',
         message: expect.stringContaining('vertical content area'),
-      })
+      }),
     );
   });
 
@@ -215,7 +211,7 @@ describe('validatePageSettings margins & font (E1-S2)', () => {
       defaultFont: { family: 'Inter', sizePt: 0 },
     };
     expect(validatePageSettings(page)).toContainEqual(
-      expect.objectContaining({ path: 'page.defaultFont.sizePt' })
+      expect.objectContaining({ path: 'page.defaultFont.sizePt' }),
     );
   });
 });

@@ -76,8 +76,11 @@ export class FieldTreeNode {
     () => this.node().path !== '' && this.node().name !== '[]',
   );
 
-  /** The drag payload — the node's JSONata path, tagged so the canvas spots a field drag. */
-  protected readonly dragData = computed<FieldDragData>(() => ({ bindPath: this.node().path }));
+  /** The drag payload — the node's JSONata path + kind, tagged so the canvas spots a field drag. */
+  protected readonly dragData = computed<FieldDragData>(() => ({
+    bindPath: this.node().path,
+    kind: this.node().kind,
+  }));
 
   protected toggle(): void {
     this.expanded.update((open) => !open);

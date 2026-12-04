@@ -72,7 +72,10 @@ function invoiceRow(index: number, texts: readonly string[]): ResolvedDataTable[
   return {
     index,
     data: {},
-    cells: keys.map((key, i) => ({ columnKey: key, value: { raw: texts[i], formatted: texts[i] } })),
+    cells: keys.map((key, i) => ({
+      columnKey: key,
+      value: { raw: texts[i], formatted: texts[i] },
+    })),
   };
 }
 

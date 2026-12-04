@@ -11,7 +11,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { type RendaraTemplate, type RendaraValidationError } from '@rendara/report-schema';
-import { ReportDocument, type ViewportSize, type VirtualViewport } from '@rendara/report-renderer';
+import {
+  MIN_ZOOM,
+  ReportDocument,
+  type StyleMap,
+  type ViewportSize,
+  type VirtualViewport,
+} from '@rendara/report-renderer';
 import { textDirection, type TextDirection, type Watermark } from '@rendara/report-engine';
 
 import { runPipeline, type PipelineResult } from './report-pipeline';
@@ -57,8 +63,11 @@ import { measureVirtualViewport, virtualViewportsEqual } from './viewer-virtuali
 /** The successful arm of {@link PipelineResult}: the model the renderer paints. */
 type RenderModel = Extract<PipelineResult, { status: 'rendered' }>;
 
-/** Natural content width (px) of a page thumbnail in the navigation rail. */
+/** Natural content width (px) of a page thumbnail in the expanded navigation rail. */
 const THUMBNAIL_WIDTH_PX = 104;
+
+/** Natural content width (px) of a page thumbnail when the navigation rail is minimized. */
+const THUMBNAIL_MINIMIZED_WIDTH_PX = 40;
 
 /**
  * The embeddable report viewer (`@rendara/report-viewer`).
@@ -391,15 +400,75 @@ export class ReportViewer {
     Array.from({ length: this.totalPages() }, (_, i) => i + 1),
   );
 
+  /** Target content width (px) of a thumbnail preview (`104px` expanded, `40px` minimized). */
+  private readonly targetThumbnailWidthPx = computed<number>(() =>
+    this.thumbnailsMinimized() ? THUMBNAIL_MINIMIZED_WIDTH_PX : THUMBNAIL_WIDTH_PX,
+  );
+
   /**
-   * Fixed viewport that fits each thumbnail's `fit-width` zoom to the rail width.
+   * Fixed viewport forwarded to each thumbnail's `<rdr-report-document>` (`fit-width`).
    * `fit-width` resolves on width alone, so the height is just a large positive
-   * value that lets any sheet (portrait or landscape) fit by width.
+   * value that lets any sheet (portrait or landscape) fit by width. When the target
+   * width is narrower than `ReportDocument`'s `MIN_ZOOM` (10%) floor,
+   * {@link thumbnailFrameStyle} + {@link thumbnailDocStyle} complete the scale down
+   * to the exact target thumbnail width.
    */
-  protected readonly thumbnailSize = computed<ViewportSize>(() => ({
-    widthPx: THUMBNAIL_WIDTH_PX,
-    heightPx: THUMBNAIL_WIDTH_PX * 100,
-  }));
+  protected readonly thumbnailSize = computed<ViewportSize>(() => {
+    const widthPx = this.targetThumbnailWidthPx();
+    return {
+      widthPx,
+      heightPx: widthPx * 100,
+    };
+  });
+
+  /**
+   * Exact scaled box (`width` + `height` in px) for each thumbnail preview frame,
+   * preserving the page sheet's aspect ratio at `104px` (expanded) or `40px`
+   * (minimized) and carrying the crisp `2px` active outline outside any scale.
+   */
+  protected readonly thumbnailFrameStyle = computed<StyleMap>((): StyleMap => {
+    const model = this.renderModel();
+    if (!model) {
+      return {};
+    }
+    const { widthPx: sheetW, heightPx: sheetH } = model.document.geometry.pagePx;
+    if (sheetW <= 0 || sheetH <= 0) {
+      return {};
+    }
+    const targetW = this.targetThumbnailWidthPx();
+    const targetH = (sheetH * targetW) / sheetW;
+    return {
+      width: `${targetW}px`,
+      height: `${targetH}px`,
+    };
+  });
+
+  /**
+   * Residual scale transform applied to the inner `<rdr-report-document>` whenever
+   * the target thumbnail width (`40px` minimized) is below `ReportDocument`'s
+   * `MIN_ZOOM` (10%) floor.
+   */
+  protected readonly thumbnailDocStyle = computed<StyleMap>((): StyleMap => {
+    const model = this.renderModel();
+    if (!model) {
+      return {};
+    }
+    const { widthPx: sheetW } = model.document.geometry.pagePx;
+    if (sheetW <= 0) {
+      return {};
+    }
+    const targetW = this.targetThumbnailWidthPx();
+    const docZoom = Math.max(MIN_ZOOM, targetW / sheetW);
+    const docSlotW = sheetW * docZoom;
+    if (Math.abs(docSlotW - targetW) < 0.01) {
+      return {};
+    }
+    const residualScale = targetW / docSlotW;
+    return {
+      transform: `scale(${residualScale})`,
+      'transform-origin': 'top left',
+    };
+  });
 
   /**
    * Whether the left thumbnail rail is shown (E8-S7). Seeded from
@@ -408,6 +477,14 @@ export class ReportViewer {
    * `false` the rail is absent from the DOM entirely.
    */
   protected readonly thumbnailsOpen = signal(true);
+
+  /**
+   * Whether the left thumbnail rail is minimized to a compact strip while keeping
+   * miniature page thumbnails visible. Seeded from `config.thumbnailsMinimized` and
+   * re-synced when the host changes it, but otherwise owned by the rail's
+   * minimize/expand control so a user's choice persists across re-renders.
+   */
+  protected readonly thumbnailsMinimized = signal(false);
 
   /** The scrolling page area; present only once a document is rendered. */
   private readonly scrollArea = viewChild<ElementRef<HTMLElement>>('scrollArea');
@@ -498,6 +575,9 @@ export class ReportViewer {
   /** The last host-configured rail visibility, so {@link thumbnailsOpen} re-syncs only on a real change. */
   private lastConfiguredThumbnails: boolean | undefined;
 
+  /** The last host-configured rail minimized state, so {@link thumbnailsMinimized} re-syncs only on a real change. */
+  private lastConfiguredThumbnailsMinimized: boolean | undefined;
+
   constructor() {
     effect(() => {
       const template = this.template();
@@ -552,6 +632,17 @@ export class ReportViewer {
       if (configured !== this.lastConfiguredThumbnails) {
         this.lastConfiguredThumbnails = configured;
         this.thumbnailsOpen.set(configured);
+      }
+    });
+
+    // Seed the rail minimized state from `config.thumbnailsMinimized`, and re-sync
+    // only when the host changes it — so a user's minimize/expand choice persists
+    // across re-renders, while a deliberate config change still applies.
+    effect(() => {
+      const configured = this.resolvedConfig().thumbnailsMinimized ?? false;
+      if (configured !== this.lastConfiguredThumbnailsMinimized) {
+        this.lastConfiguredThumbnailsMinimized = configured;
+        this.thumbnailsMinimized.set(configured);
       }
     });
 
@@ -701,6 +792,7 @@ export class ReportViewer {
       document: model.document,
       template: model.template,
       resolvedValues: model.resolvedValues,
+      resolvedCharts: model.resolvedCharts,
       filename: ensureExtension(result.filename, '.pdf'),
       pages: this.resolveExportPages(result),
       includeWatermark: result.includeWatermark,
@@ -896,6 +988,11 @@ export class ReportViewer {
   /** Shows or hides the left thumbnail rail (E8-S7); a hidden rail leaves the DOM. */
   protected toggleThumbnails(): void {
     this.thumbnailsOpen.update((open) => !open);
+  }
+
+  /** Minimizes or expands the left thumbnail rail while keeping mini thumbnails visible. */
+  protected toggleThumbnailsMinimized(): void {
+    this.thumbnailsMinimized.update((minimized) => !minimized);
   }
 
   /** Toggles the error **View details** disclosure (E7-S5). */

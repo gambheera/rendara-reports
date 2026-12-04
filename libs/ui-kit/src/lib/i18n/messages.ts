@@ -24,6 +24,7 @@ export type MessageKey =
   | 'topBar.new'
   | 'topBar.open'
   | 'topBar.importData'
+  | 'topBar.showGrid'
   | 'topBar.preview'
   | 'topBar.export'
   | 'topBar.moreActions'
@@ -69,6 +70,7 @@ export const EN_MESSAGES: Record<MessageKey, string> = {
   'topBar.new': 'New',
   'topBar.open': 'Open…',
   'topBar.importData': 'Import data',
+  'topBar.showGrid': 'Show grid',
   'topBar.preview': 'Preview',
   'topBar.export': 'Export',
   'topBar.moreActions': 'More actions',

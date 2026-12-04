@@ -1,21 +1,52 @@
 import { describe, expect, it } from 'vitest';
-import type { ElementStyle, Frame, TemplateElement } from '@rendara/report-schema';
 import {
+  validateElement,
+  type ElementStyle,
+  type Frame,
+  type TemplateElement,
+  type TextElement,
+} from '@rendara/report-schema';
+import {
+  ALL_FONT_FAMILIES,
+  BORDER_PLACEMENT_OPTIONS,
   DEFAULT_FILL_COLOR,
   DEFAULT_IMAGE_FIT,
+  DEFAULT_TEXT_BORDER_COLOR,
+  DEFAULT_TEXT_BORDER_WIDTH_MM,
+  DEFAULT_TEXT_COLOR,
+  DEFAULT_TEXT_FILL_COLOR,
+  FONT_FAMILY_GROUPS,
+  FONT_WEIGHT_OPTIONS,
   MAX_IMAGE_UPLOAD_BYTES,
+  TEXT_COLOR_SWATCHES,
+  TEXT_TYPE_PRESETS,
+  applyTextTypePreset,
+  detectTextType,
   effectiveFill,
   effectiveFont,
+  effectiveFontWeightValue,
   effectiveImageFit,
+  effectivePadding,
   effectiveStroke,
+  effectiveTextAlign,
+  effectiveTextBorder,
+  effectiveTextColor,
   imageUploadError,
   isBoldWeight,
+  isItalicFont,
+  optionValueToFontWeight,
   patchFrameField,
   patchStrokeWidth,
   roundMm,
   setShapeFill,
   setShapeStroke,
+  setTextBorder,
+  setTextColor,
   setTextFont,
+  setTextHorizontalAlign,
+  setTextItalic,
+  setTextPaddingSide,
+  setTextVerticalAlign,
 } from './element-props';
 
 const FRAME: Frame = { xMm: 15, yMm: 30, wMm: 40, hMm: 10 };
@@ -258,5 +289,192 @@ describe('imageUploadError', () => {
     expect(imageUploadError({ type: 'image/png', size: MAX_IMAGE_UPLOAD_BYTES + 1 })).toBe(
       'Image is too large (max 2 MB).',
     );
+  });
+});
+
+function asTextEl(overrides: Partial<TextElement> = {}): TextElement {
+  return {
+    id: 'el_txt',
+    type: 'text',
+    frame: { xMm: 15, yMm: 30, wMm: 60, hMm: 7 },
+    z: 1,
+    text: 'Sample',
+    ...overrides,
+  };
+}
+
+describe('FONT_FAMILY_GROUPS & ALL_FONT_FAMILIES', () => {
+  it('groups 24 Sans-serif, Serif, and Monospace fonts', () => {
+    expect(FONT_FAMILY_GROUPS.map((g) => g.label)).toEqual(['Sans-serif', 'Serif', 'Monospace']);
+    expect(ALL_FONT_FAMILIES).toHaveLength(24);
+    expect(ALL_FONT_FAMILIES).toContain('Inter');
+    expect(ALL_FONT_FAMILIES).toContain('Playfair Display');
+    expect(ALL_FONT_FAMILIES).toContain('JetBrains Mono');
+  });
+});
+
+describe('detectTextType & applyTextTypePreset', () => {
+  it('detects paragraph on a freshly created default text element', () => {
+    expect(detectTextType(asTextEl(), DEFAULT_FONT)).toBe('paragraph');
+  });
+
+  it('round-trips every preset through applyTextTypePreset -> detectTextType and passes schema validation', () => {
+    for (const preset of TEXT_TYPE_PRESETS) {
+      const base = asTextEl({ frame: { xMm: 10, yMm: 10, wMm: 50, hMm: 4 } });
+      const patch = applyTextTypePreset(base, preset.id, DEFAULT_FONT);
+      expect(patch).not.toBeNull();
+      if (!patch) throw new Error('expected patch');
+      const updated: TextElement = { ...base, ...patch };
+      expect(detectTextType(updated, DEFAULT_FONT)).toBe(preset.id);
+      expect(updated.frame.hMm).toBeGreaterThanOrEqual(preset.minHeightMm);
+      expect(validateElement(updated, 'doc.pages[0].elements[0]')).toEqual([]);
+    }
+  });
+
+  it('restores default font family when switching away from Code / Monospace and preserves growing hMm: null', () => {
+    const codePatch = applyTextTypePreset(
+      asTextEl({ frame: { xMm: 10, yMm: 10, wMm: 50, hMm: null } }),
+      'code',
+      DEFAULT_FONT,
+    );
+    if (!codePatch) throw new Error('expected codePatch');
+    expect(codePatch.style.font?.family).toBe('JetBrains Mono');
+    expect(codePatch.frame.hMm).toBeNull();
+
+    const h2Patch = applyTextTypePreset(
+      asTextEl({ style: codePatch.style, frame: codePatch.frame }),
+      'h2',
+      DEFAULT_FONT,
+    );
+    if (!h2Patch) throw new Error('expected h2Patch');
+    expect(h2Patch.style.font?.family).toBe('Inter');
+    expect(h2Patch.frame.hMm).toBeNull();
+  });
+
+  it('reports custom when manually tweaked away from presets and returns null for unknown preset ID', () => {
+    const custom = asTextEl({ style: { font: { sizePt: 15.5, weight: 700 }, color: '#DC2626' } });
+    expect(detectTextType(custom, DEFAULT_FONT)).toBe('custom');
+    expect(
+      applyTextTypePreset(asTextEl(), 'unknown' as unknown as 'title', DEFAULT_FONT),
+    ).toBeNull();
+  });
+});
+
+describe('font weight & italic helpers', () => {
+  it('maps weight steps to FONT_WEIGHT_OPTIONS values and back', () => {
+    expect(FONT_WEIGHT_OPTIONS).toHaveLength(6);
+    expect(effectiveFontWeightValue(undefined)).toBe('normal');
+    expect(effectiveFontWeightValue({ font: { weight: 300 } })).toBe('300');
+    expect(effectiveFontWeightValue({ font: { weight: 500 } })).toBe('500');
+    expect(effectiveFontWeightValue({ font: { weight: 600 } })).toBe('600');
+    expect(effectiveFontWeightValue({ font: { weight: 'bold' } })).toBe('bold');
+    expect(effectiveFontWeightValue({ font: { weight: 800 } })).toBe('800');
+
+    expect(optionValueToFontWeight('600')).toBe(600);
+    expect(optionValueToFontWeight('bold')).toBe('bold');
+    expect(optionValueToFontWeight('invalid')).toBe('normal');
+  });
+
+  it('reads and toggles italic font style cleanly', () => {
+    expect(isItalicFont(undefined)).toBe(false);
+    const italic = setTextItalic({ font: { sizePt: 12 } }, true);
+    expect(isItalicFont(italic)).toBe(true);
+    expect(italic.font).toEqual({ sizePt: 12, style: 'italic' });
+    expect(isItalicFont(setTextItalic(italic, false))).toBe(false);
+  });
+});
+
+describe('text colour & swatches', () => {
+  it('resolves hex and shorthand colours and falls back safely for pickerHex', () => {
+    expect(TEXT_COLOR_SWATCHES.length).toBeGreaterThanOrEqual(8);
+    expect(effectiveTextColor(undefined)).toEqual({
+      value: DEFAULT_TEXT_COLOR,
+      pickerHex: DEFAULT_TEXT_COLOR,
+    });
+    expect(effectiveTextColor({ color: '#abc' })).toEqual({
+      value: '#abc',
+      pickerHex: '#AABBCC',
+    });
+    expect(effectiveTextColor({ color: 'rebeccapurple' })).toEqual({
+      value: 'rebeccapurple',
+      pickerHex: DEFAULT_TEXT_COLOR,
+    });
+  });
+
+  it('sets and clears foreground colour without leaving undefined keys', () => {
+    const withColor = setTextColor({ fill: DEFAULT_TEXT_FILL_COLOR }, '  #4F46E5  ');
+    expect(withColor).toEqual({ fill: DEFAULT_TEXT_FILL_COLOR, color: '#4F46E5' });
+
+    const cleared = setTextColor(withColor, '   ');
+    expect(cleared).toEqual({ fill: DEFAULT_TEXT_FILL_COLOR });
+    expect('color' in cleared).toBe(false);
+  });
+});
+
+describe('text horizontal & vertical alignment', () => {
+  it('defaults to left/top and updates each axis independently', () => {
+    expect(effectiveTextAlign(undefined)).toEqual({ horizontal: 'left', vertical: 'top' });
+    const centered = setTextHorizontalAlign(undefined, 'center');
+    const middleCentered = setTextVerticalAlign(centered, 'middle');
+    expect(effectiveTextAlign(middleCentered)).toEqual({
+      horizontal: 'center',
+      vertical: 'middle',
+    });
+  });
+});
+
+describe('text border & padding helpers', () => {
+  it('supports none, all, bottom, left, and topBottom placements and rejects invalid widths', () => {
+    expect(BORDER_PLACEMENT_OPTIONS).toHaveLength(5);
+    expect(effectiveTextBorder(undefined)).toEqual({
+      placement: 'none',
+      lineStyle: 'solid',
+      widthMm: DEFAULT_TEXT_BORDER_WIDTH_MM,
+      color: DEFAULT_TEXT_BORDER_COLOR,
+      pickerHex: DEFAULT_TEXT_BORDER_COLOR,
+      enabled: false,
+    });
+
+    for (const placement of ['all', 'bottom', 'left', 'topBottom'] as const) {
+      const styled = setTextBorder(undefined, {
+        placement,
+        lineStyle: 'dashed',
+        widthMm: 0.5,
+        color: '#4F46E5',
+      });
+      if (!styled) throw new Error('expected styled border');
+      expect(effectiveTextBorder(styled)).toMatchObject({
+        placement,
+        lineStyle: 'dashed',
+        widthMm: 0.5,
+        color: '#4F46E5',
+        enabled: true,
+      });
+    }
+
+    const allSides = setTextBorder(undefined, { placement: 'all' });
+    if (!allSides) throw new Error('expected allSides');
+    const cleared = setTextBorder(allSides, {
+      placement: 'none',
+    });
+    if (!cleared) throw new Error('expected cleared');
+    expect('border' in cleared).toBe(false);
+
+    expect(setTextBorder(undefined, { placement: 'all', widthMm: 0 })).toBeNull();
+    expect(setTextBorder(undefined, { placement: 'all', widthMm: -1 })).toBeNull();
+  });
+
+  it('sets per-side padding (mm) and omits padding when all four sides return to 0', () => {
+    expect(effectivePadding(undefined)).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+    expect(setTextPaddingSide(undefined, 'top', -1)).toBeNull();
+    expect(setTextPaddingSide(undefined, 'top', Number.NaN)).toBeNull();
+
+    const padded = setTextPaddingSide(undefined, 'left', 2.46);
+    if (!padded) throw new Error('expected padded');
+    expect(effectivePadding(padded)).toEqual({ top: 0, right: 0, bottom: 0, left: 2.5 });
+
+    const reset = setTextPaddingSide(padded, 'left', 0);
+    if (!reset) throw new Error('expected reset');
+    expect('padding' in reset).toBe(false);
   });
 });

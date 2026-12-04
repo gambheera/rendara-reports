@@ -256,6 +256,37 @@ class PdfPageBuilder {
     this.ops += 'Q\n';
   }
 
+  /**
+   * Draws an arbitrary polygon or open polyline in PDF point coordinates.
+   * Used by client-side chart export for pie/donut sectors, area fills, and series lines.
+   */
+  polygon(
+    points: readonly { readonly x: number; readonly y: number }[],
+    style: PdfShapeStyle & { readonly alpha?: number; readonly close?: boolean },
+  ): void {
+    if (points.length < 2) {
+      return;
+    }
+    const paint = this.paintOp(style);
+    if (paint === null) {
+      return;
+    }
+    this.ops += 'q\n';
+    if (style.alpha !== undefined && style.alpha < 1) {
+      this.ops += `${this.registerAlpha(style.alpha)} gs\n`;
+    }
+    this.applyPaintStyle(style);
+    this.ops += `${num(points[0].x)} ${num(points[0].y)} m\n`;
+    for (let i = 1; i < points.length; i += 1) {
+      this.ops += `${num(points[i].x)} ${num(points[i].y)} l\n`;
+    }
+    if (style.close !== false) {
+      this.ops += 'h\n';
+    }
+    this.ops += `${paint}\n`;
+    this.ops += 'Q\n';
+  }
+
   /** The accumulated content stream. */
   get content(): string {
     return this.ops;

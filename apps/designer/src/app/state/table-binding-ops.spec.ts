@@ -77,13 +77,7 @@ const SAMPLE = {
 
 describe('AGGREGATE_FUNCTIONS', () => {
   it('lists the five JSONata aggregates in picker order', () => {
-    expect(AGGREGATE_FUNCTIONS.map((a) => a.fn)).toEqual([
-      'sum',
-      'average',
-      'count',
-      'min',
-      'max',
-    ]);
+    expect(AGGREGATE_FUNCTIONS.map((a) => a.fn)).toEqual(['sum', 'average', 'count', 'min', 'max']);
   });
 });
 
@@ -131,9 +125,9 @@ describe('canAggregate', () => {
       true,
     );
     expect(canAggregate({ key: 'a', header: 'A', cell: { expr: '$' }, widthMm: 10 })).toBe(true);
-    expect(
-      canAggregate({ key: 'a', header: 'A', cell: { expr: '$.a.b' }, widthMm: 10 }),
-    ).toBe(true);
+    expect(canAggregate({ key: 'a', header: 'A', cell: { expr: '$.a.b' }, widthMm: 10 })).toBe(
+      true,
+    );
   });
 
   it('is false for a computed cell with no single field', () => {
@@ -191,6 +185,20 @@ describe('setColumnFooter / columnFooterFn / clearColumnFooter', () => {
     expect(cleared.find((c) => c.key === 'amt')?.footer).toBeUndefined();
     expect(columnFooterFn(withColumns(el, cleared), 'amt')).toBeNull();
   });
+
+  it('builds valid grand-total expressions when bound to a root array ($)', () => {
+    const rootTable = table({ source: { arrayExpr: '$' } });
+    const summed = ok(setColumnFooter(rootTable, 'amt', 'sum'));
+    expect(summed.find((c) => c.key === 'amt')?.footer).toEqual({
+      expr: '$sum($.amount)',
+      format: 'currency:USD',
+    });
+
+    const counted = ok(setColumnFooter(rootTable, 'desc', 'count'));
+    expect(counted.find((c) => c.key === 'desc')?.footer).toEqual({
+      expr: '$count($)',
+    });
+  });
 });
 
 describe('group subtotals', () => {
@@ -244,6 +252,14 @@ describe('collectArrayPaths', () => {
     const { root } = introspect(SAMPLE);
     expect(collectArrayPaths(root)).toEqual(['invoice.lineItems', 'invoice.tags']);
   });
+
+  it('includes $ when the imported Data JSON itself is a top-level array', () => {
+    const { root } = introspect([
+      { description: 'Widget', amount: 10, tags: ['a', 'b'] },
+      { description: 'Gadget', amount: 20, tags: ['c'] },
+    ]);
+    expect(collectArrayPaths(root)).toEqual(['$', 'tags']);
+  });
 });
 
 describe('collectRowFieldPaths', () => {
@@ -254,6 +270,15 @@ describe('collectRowFieldPaths', () => {
       '$.amount',
       '$.category',
     ]);
+  });
+
+  it('lists the row-relative fields when bound to a root array ($)', () => {
+    const { root } = introspect([
+      { description: 'Widget', amount: 10 },
+      { description: 'Gadget', amount: 20 },
+    ]);
+    expect(collectRowFieldPaths(root, '$')).toEqual(['$.description', '$.amount']);
+    expect(collectRowFieldPaths(root, '')).toEqual([]);
   });
 
   it('returns [] for an unknown array path', () => {

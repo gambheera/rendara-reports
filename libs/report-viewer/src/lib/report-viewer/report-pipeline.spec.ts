@@ -147,4 +147,34 @@ describe('runPipeline — binding & options (E7-S2)', () => {
     const result = expectRendered(await runPipeline(template, data));
     expect(result.document.watermark).toBeNull();
   });
+
+  it('resolves chart elements into resolvedCharts', async () => {
+    const { template, data } = GOLDEN_FIXTURES[0];
+    const withChart: RendaraTemplate = {
+      ...template,
+      body: {
+        elements: [
+          ...template.body.elements,
+          {
+            id: 'el_chart_test',
+            type: 'chart',
+            chartType: 'bar',
+            showLegend: true,
+            showValues: true,
+            showGrid: true,
+            frame: { xMm: 15, yMm: 160, wMm: 120, hMm: 60 },
+            z: 20,
+            source: {
+              arrayExpr: 'invoice.lineItems',
+              categoryExpr: '$.description',
+              valueExpr: '$.amount',
+              valueFormat: 'currency:USD',
+            },
+          },
+        ],
+      },
+    };
+    const result = expectRendered(await runPipeline(withChart, data));
+    expect(result.resolvedCharts.get('el_chart_test')?.points).toHaveLength(3);
+  });
 });

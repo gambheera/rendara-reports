@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import type { PageGeometry, PaginatedPage, TextDirection, Watermark } from '@rendara/report-engine';
+import type {
+  PageGeometry,
+  PaginatedPage,
+  ResolvedChart,
+  TextDirection,
+  Watermark,
+} from '@rendara/report-engine';
 import type { RendaraTemplate } from '@rendara/report-schema';
 
 import {
@@ -107,6 +113,8 @@ export class ReportRenderer {
    * A page-token text still wins; a static literal is the final fallback.
    */
   readonly resolvedValues = input<ReadonlyMap<string, string>>(new Map());
+  /** Resolved chart series by element id for dynamic chart bindings. */
+  readonly resolvedCharts = input<ReadonlyMap<string, ResolvedChart>>(new Map());
   /**
    * Render mode (E4-S6): `'design'` exposes per-element/-table selection anchors
    * for the designer canvas; `'view'` (the default) renders static viewer output
@@ -141,6 +149,7 @@ export class ReportRenderer {
       background: this.background(),
       template: this.template() ?? undefined,
       resolvedValues: this.resolvedValues(),
+      resolvedCharts: this.resolvedCharts(),
       mode: this.mode(),
       watermark: this.watermark(),
       highlightQuery: this.highlight(),

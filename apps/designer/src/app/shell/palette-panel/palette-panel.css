@@ -47,11 +47,11 @@
 }
 
 .rdr-palette__group + .rdr-palette__group {
-  margin-top: var(--rdr-space-6);
+  margin-top: var(--rdr-space-4);
 }
 
 .rdr-palette__group-title {
-  margin: 0 0 var(--rdr-space-3);
+  margin: 0 0 var(--rdr-space-2);
   color: var(--rdr-color-text-secondary);
   font-size: var(--rdr-font-size-caption);
   font-weight: var(--rdr-font-weight-semibold);
@@ -62,7 +62,7 @@
 .rdr-palette__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--rdr-space-3);
+  gap: var(--rdr-space-2);
 }
 
 .rdr-palette__item {
@@ -70,9 +70,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--rdr-space-2);
+  gap: var(--rdr-space-1);
   width: 100%;
-  height: 72px;
+  height: 58px;
   box-sizing: border-box;
   border: 1px solid var(--rdr-color-border-hairline);
   border-radius: var(--rdr-radius-control);
@@ -104,7 +104,15 @@
 
 .rdr-palette__item-glyph {
   font-size: var(--rdr-size-icon-toolbar);
+  font-weight: var(--rdr-font-weight-semibold);
+  line-height: 1;
   color: var(--rdr-color-text-secondary);
+}
+
+.rdr-palette__item-label {
+  padding: 0 var(--rdr-space-1);
+  text-align: center;
+  line-height: 1.2;
 }
 
 /* The drag placeholder is intentionally empty so nothing is dropped into the

@@ -59,7 +59,7 @@ export class PalettePanel {
     { id: 'data', label: 'Data' },
   ];
 
-  /** v1 palette only — Text, Image, Line, Rectangle, Ellipse, Data Table. */
+  /** Core Basic primitives — Text, Image, Line, Rectangle, Ellipse. */
   protected readonly basicItems: readonly PaletteItem[] = [
     { label: 'Text', glyph: 'T', kind: 'text' },
     { label: 'Image', glyph: '\u{1F5BC}', kind: 'image' },
@@ -67,8 +67,26 @@ export class PalettePanel {
     { label: 'Rectangle', glyph: '▭', kind: 'rect' },
     { label: 'Ellipse', glyph: '○', kind: 'ellipse' },
   ];
+
+  /** Pre-styled Typography & Document blocks built on `@rendara/report-schema@1.0.0`. */
+  protected readonly typographyItems: readonly PaletteItem[] = [
+    { label: 'Heading', glyph: 'H1', kind: 'heading' },
+    { label: 'Subheading', glyph: 'H2', kind: 'subheading' },
+    { label: 'Callout Note', glyph: 'ℹ', kind: 'callout' },
+    { label: 'Status Badge', glyph: '✦', kind: 'badge' },
+    { label: 'Quote', glyph: '❝', kind: 'quote' },
+    { label: 'Page Number', glyph: '#', kind: 'pageNumber' },
+  ];
+
   protected readonly dataItems: readonly PaletteItem[] = [
     { label: 'Data Table', glyph: '☷', kind: 'dataTable' },
+  ];
+
+  protected readonly chartItems: readonly PaletteItem[] = [
+    { label: 'Bar Chart', glyph: '📊', kind: 'barChart' },
+    { label: 'Line Chart', glyph: '📈', kind: 'lineChart' },
+    { label: 'Pie Chart', glyph: '◔', kind: 'pieChart' },
+    { label: 'Donut Chart', glyph: '◎', kind: 'donutChart' },
   ];
 
   /** True while a real drag is in flight, so the trailing click does not also add. */

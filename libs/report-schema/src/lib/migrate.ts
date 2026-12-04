@@ -80,11 +80,24 @@ const migrate_0_9_0_to_1_0_0: Migration = {
 };
 
 /**
- * The registry of one-step migrations, keyed implicitly by `from`. The runner
- * chains them, so adding a future `1.0.0 → 1.1.0` step is all that's needed to
- * carry every older template forward through it.
+ * 1.0.0 → 1.1.0: adds the `chart` element variant (`ChartElement`) to the
+ * element discriminated union. Existing 1.0.0 elements (`text`, `shape`,
+ * `image`, `dataTable`) are 100% upward-compatible as-is; advance `schemaVersion`.
  */
-export const MIGRATIONS: readonly Migration[] = [migrate_0_9_0_to_1_0_0];
+const migrate_1_0_0_to_1_1_0: Migration = {
+  from: '1.0.0',
+  to: '1.1.0',
+  apply: (template) => ({
+    ...template,
+    schemaVersion: '1.1.0',
+  }),
+};
+
+/**
+ * The registry of one-step migrations, keyed implicitly by `from`. The runner
+ * chains them, so adding a future step carries every older template forward.
+ */
+export const MIGRATIONS: readonly Migration[] = [migrate_0_9_0_to_1_0_0, migrate_1_0_0_to_1_1_0];
 
 /** Index of migrations by their source version for O(1) chaining. */
 const migrationsByFrom = new Map(MIGRATIONS.map((m) => [m.from, m]));

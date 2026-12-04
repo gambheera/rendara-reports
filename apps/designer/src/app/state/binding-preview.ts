@@ -22,7 +22,12 @@
  */
 
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { resolveElement, type ResolveOptions } from '@rendara/report-engine';
+import {
+  resolveChart,
+  resolveElement,
+  type ResolveOptions,
+  type ResolvedChart,
+} from '@rendara/report-engine';
 import type { RendaraTemplate } from '@rendara/report-schema';
 import { DesignerStore } from './designer-store';
 import { isBindable, type BindableElement } from './binding-ops';
@@ -52,8 +57,30 @@ export async function resolveBoundValues(
   return new Map(entries);
 }
 
+/**
+ * Resolves every chart element in `template` against `data` (or static `dataPoints`
+ * when `data` is `undefined`), keyed by element id.
+ */
+export async function resolveChartPreviews(
+  template: RendaraTemplate,
+  data: unknown,
+  options?: ResolveOptions,
+): Promise<Map<string, ResolvedChart>> {
+  const charts = collectElements(template).filter((el) => el.type === 'chart');
+  const entries = await Promise.all(
+    charts.map(
+      async (el): Promise<[string, ResolvedChart]> => [
+        el.id,
+        await resolveChart(el, data, options),
+      ],
+    ),
+  );
+  return new Map(entries);
+}
+
 /** Empty map shared as the no-sample-data resolved value, to avoid re-allocating. */
 const EMPTY_VALUES: ReadonlyMap<string, string> = new Map();
+const EMPTY_CHARTS: ReadonlyMap<string, ResolvedChart> = new Map();
 
 @Injectable({ providedIn: 'root' })
 export class BindingPreviewService {
@@ -63,6 +90,7 @@ export class BindingPreviewService {
   private token = 0;
 
   private readonly values = signal<ReadonlyMap<string, string>>(EMPTY_VALUES);
+  private readonly charts = signal<ReadonlyMap<string, ResolvedChart>>(EMPTY_CHARTS);
 
   /**
    * Resolved binding display strings by element id, for the canvas's
@@ -71,23 +99,37 @@ export class BindingPreviewService {
    */
   readonly resolvedValues = this.values.asReadonly();
 
+  /**
+   * Resolved chart series by element id, for the canvas and preview mode's
+   * `[resolvedCharts]`.
+   */
+  readonly resolvedCharts = this.charts.asReadonly();
+
   constructor() {
     effect(() => {
       const template = this.store.template();
       const sample = this.store.sampleData();
       const pass = ++this.token;
+      const options: ResolveOptions = { locale: template.metadata.locale };
 
       if (sample === null) {
         this.values.set(EMPTY_VALUES);
+        void resolveChartPreviews(template, undefined, options).then((chartMap) => {
+          if (pass === this.token) {
+            this.charts.set(chartMap);
+          }
+        });
         return;
       }
 
-      void resolveBoundValues(template, sample.value, {
-        locale: template.metadata.locale,
-      }).then((map) => {
+      void Promise.all([
+        resolveBoundValues(template, sample.value, options),
+        resolveChartPreviews(template, sample.value, options),
+      ]).then(([valMap, chartMap]) => {
         // Discard if a newer pass started while this one was resolving.
         if (pass === this.token) {
-          this.values.set(map);
+          this.values.set(valMap);
+          this.charts.set(chartMap);
         }
       });
     });

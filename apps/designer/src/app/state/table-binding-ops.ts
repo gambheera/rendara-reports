@@ -145,10 +145,7 @@ export function setColumnFooter(
 }
 
 /** Removes the `key` column's footer (grand total) — the "hide footer aggregate" path. */
-export function clearColumnFooter(
-  el: DataTableElement,
-  key: string,
-): readonly DataTableColumn[] {
+export function clearColumnFooter(el: DataTableElement, key: string): readonly DataTableColumn[] {
   return el.columns.map((column) => {
     if (column.key !== key || column.footer === undefined) {
       return column;
@@ -219,21 +216,25 @@ export function clearColumnGroupAggregate(
 
 /**
  * The de-duplicated **array** paths from the introspected field tree, for the
- * Data Source autocomplete (e.g. `invoice.lineItems`). Depth-first document order.
+ * Data Source autocomplete (e.g. `invoice.lineItems`, or `'$'` when the sample
+ * Data JSON itself is a top-level array). Depth-first document order.
  */
 export function collectArrayPaths(root: FieldNode): readonly string[] {
   const paths: string[] = [];
   const seen = new Set<string>();
-  const visit = (node: FieldNode): void => {
-    if (node.kind === 'array' && node.path !== '' && !seen.has(node.path)) {
-      seen.add(node.path);
-      paths.push(node.path);
+  const visit = (node: FieldNode, isRoot: boolean): void => {
+    if (node.kind === 'array') {
+      const path = isRoot && node.path === '' ? '$' : node.path;
+      if (path !== '' && !seen.has(path)) {
+        seen.add(path);
+        paths.push(path);
+      }
     }
     for (const child of node.children ?? []) {
-      visit(child);
+      visit(child, false);
     }
   };
-  visit(root);
+  visit(root, true);
   return paths;
 }
 
@@ -243,10 +244,7 @@ export function collectArrayPaths(root: FieldNode): readonly string[] {
  * node matches `arrayExpr`. The array-element placeholder (`[]`) is skipped; its
  * descendants contribute their `rowPath` (set only inside an array element).
  */
-export function collectRowFieldPaths(
-  root: FieldNode,
-  arrayExpr: string,
-): readonly string[] {
+export function collectRowFieldPaths(root: FieldNode, arrayExpr: string): readonly string[] {
   const target = arrayExpr.trim();
   const arrayNode = findArrayNode(root, target);
   if (!arrayNode) {
@@ -271,9 +269,15 @@ export function collectRowFieldPaths(
 
 // --- internals ---------------------------------------------------------------
 
-/** First array node in the tree whose `path` equals `arrayExpr`, or `undefined`. */
+/** First array node in the tree whose `path` equals `arrayExpr` (`'$'` matches a root array), or `undefined`. */
 function findArrayNode(root: FieldNode, arrayExpr: string): FieldNode | undefined {
-  if (root.kind === 'array' && root.path === arrayExpr) {
+  if (arrayExpr === '') {
+    return undefined;
+  }
+  if (
+    root.kind === 'array' &&
+    (root.path === arrayExpr || (arrayExpr === '$' && root.path === ''))
+  ) {
     return root;
   }
   for (const child of root.children ?? []) {
